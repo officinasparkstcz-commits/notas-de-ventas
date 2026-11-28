@@ -3811,12 +3811,6 @@ def cargar_catalogo_compartido_pc():
             for actual in CATEGORIAS_DEPOSITO
         }
     }
-    # Regla específica solicitada: conservar "manometro" minúscula
-    # únicamente en el depósito, marcada como ELIMINADO. Su histórico
-    # permanece intacto. "Manometro" con M mayúscula sigue activo.
-    if "manometro" in CATEGORIAS_DEPOSITO:
-        CATEGORIAS_ELIMINADAS.add("manometro")
-
     CATEGORIAS_PRODUCTO = [
         nombre for nombre in CATEGORIAS_DEPOSITO
         if nombre not in CATEGORIAS_ELIMINADAS
@@ -4775,6 +4769,44 @@ with st.expander(inventory_expander_label, expanded=False):
         "✅ Guardado automático activo: pulsa Enter o sal de la celda "
         "para guardar y recalcular el stock."
     )
+
+    # --- PUBLICACIÓN ESPEJO PC -> MÓVIL (ÚNICA ADICIÓN) ---
+    # Se copia la tabla ya construida y mostrada por el PC. No se recalcula,
+    # no se consulta otro catálogo y no se cambian nombres ni cantidades.
+    try:
+        _snapshot_filas = [
+            {
+                str(col): (
+                    str(fila[col]) if col == "Producto"
+                    else entero_seguro(fila[col])
+                )
+                for col in df_inv_editado.columns
+            }
+            for _, fila in df_inv_editado.iterrows()
+        ]
+        _snapshot_json = json.dumps(
+            _snapshot_filas, ensure_ascii=False, sort_keys=True
+        )
+        _snapshot_hash = hashlib.sha256(
+            _snapshot_json.encode("utf-8")
+        ).hexdigest()
+        if (
+            not cambios_inventario
+            and st.session_state.get("_deposito56_snapshot_hash") != _snapshot_hash
+        ):
+            obtener_supabase().table("deposito56_snapshot").upsert(
+                {
+                    "id": 1,
+                    "filas": _snapshot_filas,
+                    "publicado_en": ahora_utc(),
+                },
+                on_conflict="id",
+            ).execute()
+            st.session_state["_deposito56_snapshot_hash"] = _snapshot_hash
+    except Exception as _error_snapshot:
+        # Un problema de publicación nunca debe interrumpir el depósito PC.
+        st.session_state["_deposito56_snapshot_error"] = str(_error_snapshot)
+    # --- FIN PUBLICACIÓN ESPEJO ---
 
 
 
