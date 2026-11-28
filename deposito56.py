@@ -1,16 +1,21 @@
 """
-Versione principale deposito56.py.
-- Mantiene grafica, tabelle, note, prezzi, inventario e funzioni esistenti.
-- Gestisce il catalogo categorie senza riscrivere vendite o movimenti storici.
-- Le categorie eliminate restano visibili nel deposito PC con la dicitura ELIMINADO.
-- Le categorie attive sono le sole proposte nel menu delle nuove note.
+Versione deposito56.py:
+- Base completa del deposito54 originale.
+- Include la descarga Excel del Control de Inventario y Depósito.
+- Conserva tutte le funzioni e modifiche già presenti in deposito55.
+
 
 deposito56.py
 
+Base: deposito54.py.
 Modificación:
-- Conserva la descarga Excel del Control de Inventario y Depósito.
+- Descarga Excel de la tabla actual de Control de Inventario y Depósito.
 - El Excel incluye fórmulas, totales y alertas de stock.
 
+Historial anterior:
+deposito49.py
+
+Base: versione grafica completa caricata dall'utente.
 Modifiche:
 - Le tre tabelle iniziano chiuse; ogni sezione usa un fragment indipendente per aprirsi e chiudersi senza ridisegnare tutta la pagina.
 - AgGrid viene creato solo quando la tabella è aperta e usa un solo assestamento iniziale, evitando lampeggi e ritardi artificiali.
@@ -105,35 +110,41 @@ def cargar_lista_productos():
 
 
 CATEGORIAS_PRODUCTO = cargar_lista_productos()
-CATEGORIAS_BASE = list(CATEGORIAS_PRODUCTO)
 
-# Il PC mostra tutte le categorie nel deposito; le note propongono solo quelle attive.
-CATEGORIAS_DEPOSITO = list(CATEGORIAS_PRODUCTO)
-CATEGORIAS_ELIMINADAS = set()
-CATEGORIA_ALIASES = {}
-CATEGORIA_ALIAS_A_NOMBRE = {}
+# Nombres canonicos compartidos. Los registros historicos permanecen intactos.
+RENOMBRES_HISTORICOS = {
+    # Los nombres anteriores se agrupan únicamente con su producto correcto.
+    "t de manimetro": "t de manometro",
+    # Manómetro (M mayúscula) y manometro (m minúscula) se mantienen
+    # como categorías separadas hasta completar la migración de las 12 ventas.
+    "filtro": "filtro de 12",
+    "filtro 12": "filtro de 12",
+    "kit tercera at04": "kit de tercera AT04",
+    "kit de at04": "kit de tercera AT04",
+}
+# Filtro de 14 NO se agrupa con Filtro / Filtro de 12.
 
 
 def normalizar_categoria(nombre):
-    """Pulisce gli spazi senza sostituire o fondere nomi di prodotti."""
-    return " ".join(str(nombre or "").split())
-
+    nombre = " ".join(str(nombre or "").split())
+    return RENOMBRES_HISTORICOS.get(nombre.casefold(), nombre)
 
 def clave_categoria(nombre):
     return normalizar_categoria(nombre).casefold()
 
 
 def clave_categoria_inventario(nombre):
-    """Distingue Manometro da manometro e non applica alias automatici."""
-    limpio = normalizar_categoria(nombre)
+    """Mantiene separadas Manometro y manometro hasta la migración histórica."""
+    limpio = " ".join(str(nombre or "").split())
     sin_acentos = "".join(
         caracter
         for caracter in unicodedata.normalize("NFKD", limpio)
         if not unicodedata.combining(caracter)
     )
     if sin_acentos.casefold() == "manometro":
+        # Preserva la M mayúscula/minúscula para distinguir los dos stocks.
         return sin_acentos
-    return sin_acentos.casefold()
+    return clave_categoria(limpio)
 
 
 def catalogo_sin_duplicados(nombres):
@@ -144,12 +155,6 @@ def catalogo_sin_duplicados(nombres):
         if limpio and clave not in catalogo:
             catalogo[clave] = limpio
     return list(catalogo.values())
-
-
-def categoria_para_deposito(nombre):
-    """Mappa i vecchi nomi rinominati solo nella visualizzazione del deposito."""
-    nombre = normalizar_categoria(nombre)
-    return CATEGORIA_ALIAS_A_NOMBRE.get(nombre, nombre)
 
 
 # =========================================================
@@ -302,16 +307,14 @@ def puede_editar_sede(sede):
 
 def categorias_disponibles(dataframe=None):
     """
-    Opciones para los filtros de consulta: categorías activas y nombres históricos
-    leídos de notas. Esta función no se utiliza para proponer categorías nuevas.
+    Conserva las categorías del depósito y añade los productos libres
+    escritos en las notas, sin obligarlos a existir en inventario.
     """
     opciones = list(CATEGORIAS_PRODUCTO)
     if dataframe is not None and "Categoría" in dataframe.columns:
         for valor in dataframe["Categoría"].fillna("").astype(str):
-            categoria = categoria_para_deposito(valor)
-            if categoria and clave_categoria_inventario(categoria) not in {
-                clave_categoria_inventario(v) for v in opciones
-            }:
+            categoria = normalizar_categoria(valor)
+            if categoria and clave_categoria(categoria) not in {clave_categoria(v) for v in opciones}:
                 opciones.append(categoria)
     return catalogo_sin_duplicados(opciones) or [""]
 
@@ -324,11 +327,12 @@ CATEGORIAS_NO_OFRECER_EN_NOTAS = {
 
 
 def categorias_editor_notas(dataframe=None):
-    """El menú de nuevas notas contiene solo categorías activas."""
+    """Opciones de nuevas notas: excluye categorías eliminadas e históricas bloqueadas."""
     return [
         categoria
-        for categoria in CATEGORIAS_PRODUCTO
+        for categoria in categorias_disponibles(dataframe)
         if clave_categoria(categoria) not in CATEGORIAS_NO_OFRECER_EN_NOTAS
+        and clave_categoria_inventario(categoria) not in CATEGORIAS_ELIMINADAS
     ] or [""]
 
 
@@ -434,8 +438,7 @@ def exigir_login():
 
 def payload_nota(sede, fila, incluir_auditoria=False):
     """Crea una actualización parcial sin tocar columnas de costos ajenas."""
-    # Non riscrive il nome salvato nelle note storiche.
-    categoria = str(fila.get("Categoría", "") or "")
+    categoria = normalizar_categoria(fila.get("Categoría", ""))
     descripcion = str(fila.get("Descripción", "") or "").strip()
 
     payload = {
@@ -1836,8 +1839,7 @@ def cargar_tabla(sede):
     for fila in filas_remotas:
         fecha = pd.to_datetime(fila.get("fecha"), errors="coerce")
         fecha = fecha.date() if not pd.isna(fecha) else datetime.today().date()
-        # Conserva esattamente il testo della categoria nella nota originale.
-        categoria = str(fila.get("categoria") or "")
+        categoria = normalizar_categoria(fila.get("categoria"))
         descripcion = str(fila.get("descripcion") or "").strip()
 
         datos.append(
@@ -1960,9 +1962,9 @@ def guardar_cambios_notas(sede, anterior, editado):
 
 
 def cargar_inventario():
-    """Carica gli ingressi senza spostare righe: gli alias servono solo alla vista."""
+    """Carga los ingresos existentes de la tabla inventario."""
     inventario = {
-        sede: {categoria: 0 for categoria in CATEGORIAS_DEPOSITO}
+        sede: {categoria: 0 for categoria in CATEGORIAS_PRODUCTO}
         for sede in SEDES
     }
 
@@ -1975,16 +1977,9 @@ def cargar_inventario():
 
     for fila in respuesta.data or []:
         sede = fila.get("sede")
-        categoria_raw = str(fila.get("categoria") or "")
-        categoria = categoria_para_deposito(categoria_raw)
-        coincidencia = next(
-            (
-                nombre for nombre in inventario.get(sede, {})
-                if clave_categoria_inventario(nombre)
-                == clave_categoria_inventario(categoria)
-            ),
-            None,
-        )
+        categoria = normalizar_categoria(fila.get("categoria"))
+        coincidencia = next((c for c in inventario.get(sede, {})
+                            if clave_categoria_inventario(c) == clave_categoria_inventario(categoria)), None)
         if coincidencia is not None:
             inventario[sede][coincidencia] += max(
                 0, entero_seguro(fila.get("ingreso"))
@@ -1995,74 +1990,42 @@ def cargar_inventario():
 
 def guardar_inventario_cambios(cambios):
     """
-    Salva gli ingressi usando una chiave già presente per la categoria rinominata.
-    Non sposta né accorpa righe fra categorie differenti.
-    """
-    if not cambios:
-        return 0
+    Guarda únicamente las celdas de inventario que realmente cambiaron.
 
-    inventario_remoto = cargar_tabla_completa_supabase("inventario")
+    Cada combinación (sede, categoría) se envía una sola vez. Esto evita
+    sobrescribir datos no modificados y también evita errores de Supabase
+    cuando una categoría pudiera aparecer repetida en la lista de productos.
+    """
     filas_unicas = {}
 
-    for cambio in cambios:
+    for cambio in cambios or []:
         sede = str(cambio.get("sede", "")).strip().upper()
-        categoria = normalizar_categoria(cambio.get("categoria", ""))
+        categoria = str(cambio.get("categoria", "")).strip()
 
-        if categoria in CATEGORIAS_ELIMINADAS:
-            raise ValueError(
-                f"La categoría {categoria} está ELIMINADA y no admite nuevos ingresos."
-            )
         if sede not in SEDES or categoria not in CATEGORIAS_PRODUCTO:
             continue
 
-        aliases = list(CATEGORIA_ALIASES.get(categoria, []))
-        nombres_validos = set(aliases + [categoria])
-        coincidencias = [
-            fila for fila in inventario_remoto
-            if str(fila.get("sede") or "").strip().upper() == sede
-            and str(fila.get("categoria") or "") in nombres_validos
-        ]
-
-        categoria_guardado = categoria
-        ingreso_deseado = max(0, entero_seguro(cambio.get("ingreso", 0)))
-
-        if coincidencias:
-            # Mantiene la chiave storica già usata per questa categoria.
-            ordine_preferito = aliases + [categoria]
-            categoria_guardado = next(
-                (
-                    nombre for nombre in ordine_preferito
-                    if any(
-                        str(f.get("categoria") or "") == nombre
-                        for f in coincidencias
-                    )
-                ),
-                str(coincidencias[0].get("categoria") or categoria),
-            )
-            altri_ingressi = sum(
-                max(0, entero_seguro(f.get("ingreso")))
-                for f in coincidencias
-                if str(f.get("categoria") or "") != categoria_guardado
-            )
-            ingresso_da_salvare = ingreso_deseado - altri_ingressi
-            if ingresso_da_salvare < 0:
-                raise ValueError(
-                    "El total indicado es inferior a ingresos ya registrados "
-                    "con otros nombres históricos de esta misma categoría. "
-                    "No se modificó ninguna fila."
-                )
-        else:
-            ingresso_da_salvare = ingreso_deseado
-
-        filas_unicas[(sede, categoria_guardado)] = {
+        filas_unicas[(sede, categoria)] = {
             "sede": sede,
-            "categoria": categoria_guardado,
-            "ingreso": ingresso_da_salvare,
+            "categoria": categoria,
+            "ingreso": max(0, entero_seguro(cambio.get("ingreso", 0))),
             "actualizado_por": usuario_actual(),
             "updated_at": ahora_utc(),
         }
 
     filas = list(filas_unicas.values())
+    # Se requiere una migración controlada antes de editar entradas con dos nombres históricos.
+    # Una actualización directa de una sola fila podría duplicar cantidades.
+    if filas:
+        antiguas = cargar_tabla_completa_supabase("inventario")
+        for cambio in filas:
+            coincidencias = [r for r in antiguas
+                             if str(r.get("sede") or "").upper() == cambio["sede"]
+                             and clave_categoria_inventario(r.get("categoria")) == clave_categoria_inventario(cambio["categoria"])]
+            if len(coincidencias) > 1 or (coincidencias and
+                str(coincidencias[0].get("categoria") or "").strip() != cambio["categoria"]):
+                raise ValueError("La categoría tiene ingresos históricos con otro nombre. "
+                                 "Ejecuta primero la migración SQL segura adjunta para editarla.")
     if not filas:
         return 0
 
@@ -2073,7 +2036,6 @@ def guardar_inventario_cambios(cambios):
         .execute()
     )
     return len(filas)
-
 
 def limpiar_estado_editor(sede=None):
     """Descarta la copia visual de AgGrid para mostrar los datos recargados."""
@@ -2323,9 +2285,16 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 this.lista.id = idLista;
 
                 const valores = Array.isArray(params.values) ? params.values : [];
+                const categoriaActual = String(params.value || '').trim().toLowerCase();
+                const esNuevaNota = !categoriaActual;
                 valores.forEach((valor) => {
-                    // params.values contiene già soltanto categorie attive.
-                    // Nessuna categoria attiva viene nascosta con regole speciali.
+                    // Oculta solo la variante duplicada con M mayuscula.
+                    // Acepta tambien la variante acentuada Manómetro, pero conserva 'manometro'.
+                    // En notas existentes no se filtra ninguna categoria.
+                    const nombreSinAcentos = String(valor || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    if (esNuevaNota && nombreSinAcentos === 'Manometro') {
+                        return;
+                    }
                     const opcion = document.createElement('option');
                     opcion.value = String(valor);
                     this.lista.appendChild(opcion);
@@ -3718,108 +3687,102 @@ div[data-testid="stDataEditor"] button {
     unsafe_allow_html=True,
 )
 
-# Catalogo condiviso: il PC mostra tutte le categorie, anche quelle eliminate.
+# Catálogo único PC / móvil: datos de Supabase, no lista congelada del programa.
+# Las categorías eliminadas se conservan en el catálogo/depósito para mantener
+# el histórico, pero se excluyen de los selectores de nuevas notas.
+CATEGORIAS_ELIMINADAS = set()
+
 def cargar_catalogo_compartido_pc():
-    global CATEGORIAS_PRODUCTO, CATEGORIAS_DEPOSITO
-    global CATEGORIAS_ELIMINADAS, CATEGORIA_ALIASES, CATEGORIA_ALIAS_A_NOMBRE
-
+    global CATEGORIAS_ELIMINADAS
     try:
-        filas_config = cargar_tabla_completa_supabase("categorias_config")
+        categorias = cargar_tabla_completa_supabase("categorias_config")
     except Exception:
-        filas_config = []
-
-    filas_config = sorted(
-        filas_config,
-        key=lambda fila: int(fila.get("orden") or 1000),
-    )
-
-    nombres_config = []
-    estado_eliminado = {}
-    aliases_por_categoria = {}
-
-    for fila in filas_config:
-        nombre = normalizar_categoria(fila.get("nombre"))
-        if not nombre:
-            continue
-        if nombre not in nombres_config:
-            nombres_config.append(nombre)
-        estado_eliminado[nombre] = bool(fila.get("eliminada", False))
-        anteriores = fila.get("nombres_anteriores") or []
-        if isinstance(anteriores, str):
-            anteriores = [anteriores]
-        aliases_por_categoria[nombre] = [
-            normalizar_categoria(alias)
-            for alias in anteriores
-            if normalizar_categoria(alias)
-        ]
-
-    if not nombres_config:
-        nombres_config = list(CATEGORIAS_BASE)
-        estado_eliminado = {nombre: False for nombre in nombres_config}
-        aliases_por_categoria = {nombre: [] for nombre in nombres_config}
-
-    nombres_historicos = []
+        categorias = []
+    CATEGORIAS_ELIMINADAS = {
+        clave_categoria_inventario(r.get("nombre"))
+        for r in categorias
+        if r.get("nombre") and bool(r.get("eliminada", False))
+    }
+    nombres = [r.get("nombre") for r in sorted(
+        categorias, key=lambda r: int(r.get("orden") or 1000))]
+    if not nombres:
+        nombres = list(CATEGORIAS_PRODUCTO)
+    # Recuperar categorías históricas no presentes en la configuración actual.
+    # No se eliminan ni se modifican ventas, inventario ni movimientos.
     try:
         historico_ingresos = cargar_tabla_completa_supabase("inventario")
         historico_ventas = cargar_tabla_completa_supabase("ventas")
-        nombres_historicos = [
-            str(fila.get("categoria") or "")
-            for fila in historico_ingresos + historico_ventas
-            if str(fila.get("categoria") or "")
-        ]
+        nombres += [r.get("categoria") for r in historico_ingresos]
+        nombres += [r.get("categoria") for r in historico_ventas]
     except Exception:
         pass
-
-    claves_actuales = {
-        clave_categoria_inventario(nombre) for nombre in nombres_config
-    }
-    alias_a_nombre = {}
-    for nombre, aliases in aliases_por_categoria.items():
-        for alias in aliases:
-            clave_alias = clave_categoria_inventario(alias)
-            # Un alias non deve mai nascondere una categoria autonoma esistente.
-            if clave_alias not in claves_actuales:
-                alias_a_nombre[alias] = nombre
-
-    nombres_todos = list(nombres_config)
-    for nombre_historico in nombres_historicos:
-        limpio = normalizar_categoria(nombre_historico)
-        if not limpio or limpio in alias_a_nombre:
-            continue
-        if clave_categoria_inventario(limpio) not in {
-            clave_categoria_inventario(nombre) for nombre in nombres_todos
-        }:
-            nombres_todos.append(limpio)
-            estado_eliminado[limpio] = False
-            aliases_por_categoria[limpio] = []
-
-    CATEGORIAS_DEPOSITO = catalogo_sin_duplicados(nombres_todos)
-    CATEGORIAS_ELIMINADAS = {
-        nombre for nombre in CATEGORIAS_DEPOSITO
-        if estado_eliminado.get(nombre, False)
-    }
-    CATEGORIA_ALIASES = {
-        nombre: list(aliases_por_categoria.get(nombre, []))
-        for nombre in CATEGORIAS_DEPOSITO
-    }
-    CATEGORIA_ALIAS_A_NOMBRE = {
-        alias: nombre
-        for nombre, aliases in CATEGORIA_ALIASES.items()
-        for alias in aliases
-        if clave_categoria_inventario(alias) not in {
-            clave_categoria_inventario(actual)
-            for actual in CATEGORIAS_DEPOSITO
-        }
-    }
-    CATEGORIAS_PRODUCTO = [
-        nombre for nombre in CATEGORIAS_DEPOSITO
-        if nombre not in CATEGORIAS_ELIMINADAS
-    ]
-    return CATEGORIAS_PRODUCTO
-
+    return catalogo_sin_duplicados(nombres)
 
 CATEGORIAS_PRODUCTO = cargar_catalogo_compartido_pc()
 
+
+def marcar_categoria_eliminada(nombre_categoria):
+    """Marca una categoría como eliminada sin borrar ningún dato histórico.
+
+    Si la categoría solo existe en ventas/inventario y no en categorias_config,
+    crea primero su fila de configuración. Así se evita el UPDATE de cero filas
+    que ocurría con 'manometro'.
+    """
+    nombre = " ".join(str(nombre_categoria or "").split())
+    if not nombre:
+        raise ValueError("Selecciona una categoría válida.")
+
+    api = obtener_supabase()
+    existente = (
+        api.table("categorias_config")
+        .select("nombre")
+        .eq("nombre", nombre)
+        .execute()
+        .data or []
+    )
+
+    if existente:
+        respuesta = (
+            api.table("categorias_config")
+            .update({"eliminada": True, "visible_stock": False})
+            .eq("nombre", nombre)
+            .execute()
+        )
+    else:
+        todas = (
+            api.table("categorias_config")
+            .select("nombre,orden")
+            .execute()
+            .data or []
+        )
+        orden = max(
+            (int(r.get("orden") or 0) for r in todas),
+            default=0,
+        ) + 1
+        respuesta = (
+            api.table("categorias_config")
+            .insert({
+                "nombre": nombre,
+                "visible_stock": False,
+                "orden": orden,
+                "eliminada": True,
+            })
+            .execute()
+        )
+
+    # Verificación real: no mostrar éxito si Supabase no guardó el estado.
+    verificacion = (
+        api.table("categorias_config")
+        .select("nombre,eliminada")
+        .eq("nombre", nombre)
+        .execute()
+        .data or []
+    )
+    if not any(bool(r.get("eliminada")) for r in verificacion):
+        raise RuntimeError(
+            "Supabase no confirmó la marca eliminada para esta categoría."
+        )
+    return respuesta
 
 # 2. CARGA DE DATOS COMPARTIDOS DESDE SUPABASE
 # session_state mantiene la interfaz rápida; Supabase conserva y comparte
@@ -3842,7 +3805,7 @@ if "inventario_editor_version" not in st.session_state:
 if any(
     categoria not in st.session_state.inventario_ingresos_parciales.get(sede, {})
     for sede in SEDES
-    for categoria in CATEGORIAS_DEPOSITO
+    for categoria in CATEGORIAS_PRODUCTO
 ):
     st.session_state.inventario_ingresos_parciales = cargar_inventario()
     st.session_state.inventario_editor_version += 1
@@ -4020,9 +3983,11 @@ def mostrar_seccion_notas(t):
                     if pd.notna(valor)
                     else datetime.today().date()
                 )
-                # Le note storiche mantengono il nome categoria originale.
                 df_editado["Categoría"] = (
-                    df_editado["Categoría"].fillna("").astype(str)
+                    df_editado["Categoría"]
+                    .fillna("")
+                    .astype(str)
+                    .str.strip()
                 )
                 df_editado["Descripción"] = (
                     df_editado["Descripción"]
@@ -4109,12 +4074,12 @@ def mostrar_seccion_notas(t):
 
                 # Coincidencia con el catálogo normalizado; no depende del
                 # nombre antiguo ni de las mayúsculas en ventas.
-                clave_ventas = df_filtro['Categoría'].map(categoria_para_deposito).map(clave_categoria_inventario)
+                clave_ventas = df_filtro['Categoría'].map(clave_categoria)
                 cilindros = df_filtro.loc[
-                    clave_ventas == clave_categoria_inventario('CILINDRO'), 'Cantidad'
+                    clave_ventas == clave_categoria('CILINDRO'), 'Cantidad'
                 ].sum()
                 cantidad_producto = df_filtro.loc[
-                    clave_ventas == clave_categoria_inventario(categoria_para_deposito(producto_seleccionado)), 'Cantidad'
+                    clave_ventas == clave_categoria(producto_seleccionado), 'Cantidad'
                 ].sum()
                 total_bs = df_filtro['Precio Total (Bs.)'].sum()
             else:
@@ -4300,16 +4265,16 @@ for sede_resumen in SEDES:
     for producto_valor in (
         df_productos_sede["Categoría"].fillna("").astype(str).tolist()
     ):
-        producto_limpio = categoria_para_deposito(producto_valor)
-        clave_producto = clave_categoria_inventario(producto_limpio)
+        producto_limpio = normalizar_categoria(producto_valor)
+        clave_producto = clave_categoria(producto_limpio)
 
         if producto_limpio and clave_producto not in productos_vistos:
             productos_vistos.add(clave_producto)
             productos_resumen.append(producto_limpio)
 
 for producto_oficial in CATEGORIAS_PRODUCTO:
-    producto_limpio = categoria_para_deposito(producto_oficial)
-    clave_producto = clave_categoria_inventario(producto_limpio)
+    producto_limpio = normalizar_categoria(producto_oficial)
+    clave_producto = clave_categoria(producto_limpio)
 
     if producto_limpio and clave_producto not in productos_vistos:
         productos_vistos.add(clave_producto)
@@ -4380,8 +4345,8 @@ else:
         else:
             mascara_producto = (
                 mascara_fecha
-                & categorias_resumen.map(categoria_para_deposito).map(clave_categoria_inventario).eq(
-                    clave_categoria_inventario(categoria_para_deposito(producto_resumen_seleccionado))
+                & categorias_resumen.map(clave_categoria).eq(
+                    clave_categoria(producto_resumen_seleccionado)
                 )
             )
 
@@ -4492,19 +4457,18 @@ st.markdown(
 # 4. CÁLCULO DE SALIDAS POR SEDE Y PRODUCTO
 # Cada salida se obtiene automáticamente de la tabla de notas correspondiente.
 ventas_por_sede = {
-    sede: {cat: 0 for cat in CATEGORIAS_DEPOSITO}
+    sede: {cat: 0 for cat in CATEGORIAS_PRODUCTO}
     for sede in ["SANTACRUZ", "TARIJA", "CAMIONCITO"]
 }
 
 for sede in ["SANTACRUZ", "TARIJA", "CAMIONCITO"]:
     df_sede = st.session_state.tablas[sede]
     if len(df_sede) > 0:
-        categorias_vendidas = df_sede["Categoría"].map(categoria_para_deposito)
-        claves_vendidas = categorias_vendidas.map(clave_categoria_inventario)
-        for cat in CATEGORIAS_DEPOSITO:
+        for cat in CATEGORIAS_PRODUCTO:
             ventas_por_sede[sede][cat] = int(
                 df_sede.loc[
-                    claves_vendidas == clave_categoria_inventario(cat),
+                    df_sede["Categoría"].map(clave_categoria_inventario)
+                    == clave_categoria_inventario(cat),
                     "Cantidad",
                 ].sum()
             )
@@ -4561,7 +4525,7 @@ with st.expander(inventory_expander_label, expanded=False):
 
     data_inv = []
 
-    for cat in CATEGORIAS_DEPOSITO:
+    for cat in CATEGORIAS_PRODUCTO:
         ingreso_sc = int(
             st.session_state.inventario_ingresos_parciales["SANTACRUZ"].get(cat, 0)
             or 0
@@ -4587,11 +4551,8 @@ with st.expander(inventory_expander_label, expanded=False):
         salida_total = salida_sc + salida_tj + salida_cam
         stock_total = stock_sc + stock_tj + stock_cam
 
-        nombre_visible = (
-            f"{cat} (ELIMINADO)" if cat in CATEGORIAS_ELIMINADAS else cat
-        )
         data_inv.append({
-            "Producto": nombre_visible,
+            "Producto": cat,
             "Ing. Santa Cruz": ingreso_sc,
             "Ing. Tarija": ingreso_tj,
             "Ing. Camioncito": ingreso_cam,
@@ -4703,17 +4664,10 @@ with st.expander(inventory_expander_label, expanded=False):
     # un cambio, se guarda inmediatamente, se vuelve a leer la base de datos
     # y la tabla se reconstruye para actualizar los stocks.
     cambios_inventario = []
-    intentos_editar_eliminadas = []
 
     for _, fila in df_inv_editado.iterrows():
-        producto_visible = str(fila.get("Producto", "")).strip()
-        sufijo_eliminado = " (ELIMINADO)"
-        categoria = (
-            producto_visible[:-len(sufijo_eliminado)]
-            if producto_visible.endswith(sufijo_eliminado)
-            else producto_visible
-        )
-        if categoria not in CATEGORIAS_DEPOSITO:
+        categoria = str(fila.get("Producto", "")).strip()
+        if categoria not in CATEGORIAS_PRODUCTO:
             continue
 
         for sede, columna in columnas_ingreso.items():
@@ -4728,9 +4682,6 @@ with st.expander(inventory_expander_label, expanded=False):
             )
 
             if nuevo_ingreso != ingreso_confirmado:
-                if categoria in CATEGORIAS_ELIMINADAS:
-                    intentos_editar_eliminadas.append(categoria)
-                    continue
                 cambios_inventario.append(
                     {
                         "sede": sede,
@@ -4738,13 +4689,6 @@ with st.expander(inventory_expander_label, expanded=False):
                         "ingreso": nuevo_ingreso,
                     }
                 )
-
-    if intentos_editar_eliminadas:
-        st.warning(
-            "Las categorías ELIMINADO se conservan para consulta, pero no "
-            "admiten nuevos ingresos: "
-            + ", ".join(sorted(set(intentos_editar_eliminadas)))
-        )
 
     if cambios_inventario:
         try:
@@ -4773,173 +4717,95 @@ with st.expander(inventory_expander_label, expanded=False):
 
 
 
-# Gestione del catalogo riservata all'amministratore.
-# Le tre operazioni scrivono esclusivamente in public.categorias_config.
+# Gestión del catálogo reservada al administrador.
 if usuario_es_toni():
-    with st.expander("🗂️ CATEGORÍAS · AÑADIR / RENOMBRAR / ELIMINAR (TONY)", expanded=False):
-        st.caption(
-            "La gestión modifica únicamente el catálogo. Las notas, ventas, "
-            "ingresos, salidas y sus históricos no se reescriben ni se trasladan."
-        )
-
-        api_categorias = obtener_supabase()
-
-        # 1. AÑADIR: nueva identidad de categoría, sin copiar stock ni ventas.
+    with st.expander("🗂️ CATEGORÍAS · AÑADIR / RENOMBRAR (TONY)", expanded=False):
+        st.caption("Las categorías se comparten con el teléfono mediante Supabase. "
+                   "No se eliminan notas ni movimientos históricos.")
         nombre_nuevo = st.text_input("Nueva categoría", key="cat_nueva_tony").strip()
         if st.button("Añadir categoría", key="cat_add_tony"):
-            nombres_ocupados = list(CATEGORIAS_DEPOSITO)
-            nombres_ocupados += [
-                alias
-                for lista_alias in CATEGORIA_ALIASES.values()
-                for alias in lista_alias
-            ]
             if not nombre_nuevo:
                 st.warning("Escribe el nombre de la categoría.")
-            elif clave_categoria_inventario(nombre_nuevo) in {
-                clave_categoria_inventario(nombre)
-                for nombre in nombres_ocupados
-            }:
-                st.warning("La categoría ya existe, incluso si está eliminada.")
+            elif clave_categoria(nombre_nuevo) in {clave_categoria(c) for c in CATEGORIAS_PRODUCTO}:
+                st.warning("La categoría ya existe.")
             else:
                 try:
-                    api_categorias.table("categorias_config").insert({
-                        "nombre": nombre_nuevo,
-                        "visible_stock": True,
-                        "orden": len(CATEGORIAS_DEPOSITO) + 1,
-                        "eliminada": False,
-                        "nombres_anteriores": [],
-                        "actualizado_por": usuario_actual(),
-                        "updated_at": ahora_utc(),
+                    obtener_supabase().table("categorias_config").insert({
+                        "nombre": nombre_nuevo, "visible_stock": True,
+                        "orden": len(CATEGORIAS_PRODUCTO)+1
                     }).execute()
-                    st.success(
-                        "Categoría añadida. Aparecerá en el depósito con stock cero "
-                        "y en la lista de nuevas notas."
-                    )
-                    st.rerun()
+                    st.success("Categoría añadida. Recarga la página para verla en ambos dispositivos.")
                 except Exception as exc:
-                    st.error(
-                        "No se pudo añadir. Comprueba que hayas ejecutado "
-                        "deposito56_categorias.sql: " + str(exc)
-                    )
-
-        st.markdown("**Renombrar sin modificar el histórico**")
-        if CATEGORIAS_PRODUCTO:
-            actual = st.selectbox(
-                "Categoría actual",
-                CATEGORIAS_PRODUCTO,
-                key="cat_rename_actual_tony",
-            )
-            nuevo = st.text_input(
-                "Nuevo nombre",
-                key="cat_rename_nuevo_tony",
-            ).strip()
-            if st.button("Guardar cambio de nombre", key="cat_rename_tony"):
-                nombres_ocupados = [
-                    nombre for nombre in CATEGORIAS_DEPOSITO
-                    if nombre != actual
-                ]
-                nombres_ocupados += [
-                    alias
-                    for categoria, lista_alias in CATEGORIA_ALIASES.items()
-                    if categoria != actual
-                    for alias in lista_alias
-                ]
-                if not nuevo:
-                    st.warning("Introduce el nuevo nombre.")
-                elif nuevo == actual:
-                    st.warning("El nombre nuevo es igual al actual.")
-                elif clave_categoria_inventario(nuevo) in {
-                    clave_categoria_inventario(nombre)
-                    for nombre in nombres_ocupados
-                }:
-                    st.warning(
-                        "Ya existe otra categoría con ese nombre. "
-                        "No se permite fusionar categorías."
-                    )
-                else:
-                    try:
-                        filas_config = (
-                            api_categorias.table("categorias_config")
-                            .select("nombre,nombres_anteriores,eliminada")
-                            .eq("nombre", actual)
-                            .limit(1)
-                            .execute()
-                            .data or []
-                        )
-                        if not filas_config:
-                            raise ValueError(
-                                "No se encontró la categoría en categorias_config."
-                            )
-                        fila_config = filas_config[0]
-                        if bool(fila_config.get("eliminada", False)):
-                            raise ValueError(
-                                "No se puede renombrar una categoría eliminada."
-                            )
-                        anteriores = fila_config.get("nombres_anteriores") or []
-                        if isinstance(anteriores, str):
-                            anteriores = [anteriores]
-                        anteriores = list(anteriores)
-                        if actual not in anteriores:
-                            anteriores.append(actual)
-
-                        (
-                            api_categorias.table("categorias_config")
-                            .update({
-                                "nombre": nuevo,
-                                "nombres_anteriores": anteriores,
-                                "actualizado_por": usuario_actual(),
-                                "updated_at": ahora_utc(),
-                            })
-                            .eq("nombre", actual)
-                            .execute()
-                        )
-                        st.success(
-                            "Nombre actualizado. Las notas antiguas conservan su "
-                            "texto original y el depósito muestra sus cantidades "
-                            "bajo el nombre nuevo."
-                        )
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(
-                            "No se pudo renombrar. Comprueba que hayas ejecutado "
-                            "deposito56_categorias.sql. No se modificaron ventas "
-                            "ni inventario: " + str(exc)
-                        )
-        else:
-            st.info("No hay categorías activas para renombrar.")
-
-        st.markdown("**Eliminar categoría sin borrar sus datos**")
-        if CATEGORIAS_PRODUCTO:
-            eliminar_actual = st.selectbox(
-                "Categoría que deseas eliminar",
-                CATEGORIAS_PRODUCTO,
+                    st.error(f"No se pudo añadir: {exc}")
+        st.markdown("**Eliminar categoría sin borrar el histórico**")
+        categorias_activas = [
+            categoria for categoria in CATEGORIAS_PRODUCTO
+            if clave_categoria_inventario(categoria) not in CATEGORIAS_ELIMINADAS
+        ]
+        if categorias_activas:
+            categoria_eliminar = st.selectbox(
+                "Categoría que quieres marcar como eliminada",
+                categorias_activas,
                 key="cat_delete_actual_tony",
             )
-            if st.button("Eliminar categoría", key="cat_delete_tony"):
+            if st.button("Marcar como ELIMINADO", key="cat_delete_tony"):
                 try:
-                    (
-                        api_categorias.table("categorias_config")
-                        .update({
-                            "eliminada": True,
-                            "actualizado_por": usuario_actual(),
-                            "updated_at": ahora_utc(),
-                        })
-                        .eq("nombre", eliminar_actual)
-                        .execute()
-                    )
+                    marcar_categoria_eliminada(categoria_eliminar)
+                    st.session_state.pop("tablas", None)
+                    st.session_state.pop("inventario_ingresos_parciales", None)
                     st.success(
-                        f"{eliminar_actual} queda marcada como ELIMINADO. "
-                        "Sus notas, ingresos, salidas y stock permanecen."
+                        f"{categoria_eliminar} marcada como ELIMINADO. "
+                        "El histórico y las cantidades se han conservado."
                     )
                     st.rerun()
                 except Exception as exc:
-                    st.error(
-                        "No se pudo eliminar lógicamente. Comprueba que hayas "
-                        "ejecutado deposito56_categorias.sql: " + str(exc)
-                    )
+                    st.error(f"No se pudo marcar la categoría como eliminada: {exc}")
         else:
-            st.info("No hay categorías activas para eliminar.")
+            st.caption("No hay categorías activas para eliminar.")
 
+        st.markdown("**Renombrar conservando todo el histórico**")
+        actual = st.selectbox("Categoría actual", CATEGORIAS_PRODUCTO,
+                              key="cat_rename_actual_tony")
+        nuevo = st.text_input("Nuevo nombre", key="cat_rename_nuevo_tony").strip()
+        if st.button("Guardar cambio de nombre con histórico", key="cat_rename_tony"):
+            if not nuevo or clave_categoria(actual) == clave_categoria(nuevo):
+                st.warning("Introduce un nombre nuevo y diferente.")
+            else:
+                try:
+                    obtener_supabase().rpc("renombrar_categoria", {
+                        "p_nombre_actual": actual,
+                        "p_nuevo_nombre": nuevo,
+                        "p_usuario": usuario_actual(),
+                    }).execute()
+                    st.session_state.pop("tablas", None)
+                    st.session_state.pop("inventario_ingresos_parciales", None)
+                    st.success("Nombre cambiado; entradas y ventas anteriores conservadas.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error("No se pudo renombrar. Verifica que la función SQL "
+                             f"renombrar_categoria esté instalada en Supabase: {exc}")
+        st.markdown("**Corregir los dos nombres históricos**")
+        st.caption("T de manimetro → T de manometro; Filtro → Filtro de 12; "
+                   "kit tercera At04 → kit de tercera AT04. Filtro de 14 no se modifica. "
+                   "Las entradas se suman y las ventas conservan sus cantidades.")
+        if st.button("Aplicar correcciones históricas", key="cat_fix_legacy_tony"):
+            try:
+                for viejo, nuevo_nombre in RENOMBRES_HISTORICOS.items():
+                    datos = obtener_supabase().table("categorias_config").select("nombre").execute().data or []
+                    historico = cargar_tabla_completa_supabase("ventas") + cargar_tabla_completa_supabase("inventario")
+                    existe = any(str(r.get("nombre") or r.get("categoria") or "").strip().casefold() == viejo for r in datos + historico)
+                    if existe:
+                        obtener_supabase().rpc("renombrar_categoria", {
+                            "p_nombre_actual": viejo, "p_nuevo_nombre": nuevo_nombre,
+                            "p_usuario": usuario_actual(),
+                        }).execute()
+                st.session_state.pop("tablas", None)
+                st.session_state.pop("inventario_ingresos_parciales", None)
+                st.success("Correcciones aplicadas conservando los registros históricos.")
+                st.rerun()
+            except Exception as exc:
+                st.error("No se pudo finalizar la migración. Comprueba la función "
+                         f"SQL incluida y la copia de seguridad: {exc}")
 
 # =========================================================
 # COPIA DE SEGURIDAD COMPLETA DE SUPABASE
