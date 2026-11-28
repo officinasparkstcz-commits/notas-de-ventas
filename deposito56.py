@@ -3811,6 +3811,12 @@ def cargar_catalogo_compartido_pc():
             for actual in CATEGORIAS_DEPOSITO
         }
     }
+    # Regla específica solicitada: conservar "manometro" minúscula
+    # únicamente en el depósito, marcada como ELIMINADO. Su histórico
+    # permanece intacto. "Manometro" con M mayúscula sigue activo.
+    if "manometro" in CATEGORIAS_DEPOSITO:
+        CATEGORIAS_ELIMINADAS.add("manometro")
+
     CATEGORIAS_PRODUCTO = [
         nombre for nombre in CATEGORIAS_DEPOSITO
         if nombre not in CATEGORIAS_ELIMINADAS
