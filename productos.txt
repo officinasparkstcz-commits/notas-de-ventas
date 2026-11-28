@@ -34,7 +34,7 @@ iniectores de 14
 filtro de 12
 filtro de 14
 CILINDRO
-manometro
+Manometro
 diafragma TA
 diafragma TL
 diafragmaAT12
