@@ -2457,41 +2457,46 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 this.pagado = this.conocido ? Number(p) : 0;
                 this.restante = Math.max(0, Math.round((this.total - this.pagado) * 100) / 100);
                 const themes = {
-                    SANTACRUZ: ['Santa Cruz','#a42383','#e83e92','#fce7f3','#63164e','#fff7fb'],
-                    TARIJA: ['Tarija','#c76a09','#458517','#eaf5d6','#315b12','#fff8e9'],
-                    CAMIONCITO: ['Camioncito','#1765b5','#008c95','#d6f5f3','#07656d','#f3faff']
+                    SANTACRUZ: ['Santa Cruz','#321b40','#f04fa4','#49264f','#fff0fb','#eeb4dd','#ad287b','#ffe1a5'],
+                    TARIJA: ['Tarija','#fff8ec','#397b20','#f5ebdd','#20471b','#75a443','#ff8a13','#21571c'],
+                    CAMIONCITO: ['Camioncito','#ffffff','#008f9e','#e8f4f8','#183552','#48bfc9','#347bd4','#075969']
                 };
-                const [city,primary,accent,tint,ink,bg] = themes[SEDE_ESTILO_PAGO] || themes.CAMIONCITO;
-                const el = (tag, text, css, parent) => {
-                    const e = document.createElement(tag);
-                    e.textContent = text; e.style.cssText = css;
-                    parent.appendChild(e); return e;
+                const sede = SEDE_ESTILO_PAGO;
+                const [city,bg,accent,panel,ink,edge,primary,balance] = themes[sede] || themes.CAMIONCITO;
+                const dark = sede === 'SANTACRUZ', tar = sede === 'TARIJA';
+                const el = (tag,text,css,parent) => { const e=document.createElement(tag); e.textContent=text; e.style.cssText=css; parent.appendChild(e); return e; };
+                const icon = (parent,type,color,size) => {
+                    const shapes={wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 8l13-5 3 3M15 12h6v5h-6z"/>',coins:'<ellipse cx="9" cy="5" rx="6" ry="3"/><path d="M3 5v10c0 4 12 4 12 0V5M3 10c0 4 12 4 12 0M15 8c7-1 8 3 6 5v6c-1 3-7 3-9 1"/>',card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h4"/>',receipt:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/>'};
+                    const e=el('span','','display:inline-flex;flex:none;width:'+size+'px;height:'+size+'px;color:'+color,parent);
+                    e.innerHTML='<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+shapes[type]+'</svg>';
+                    return e;
+                };
+                const art = (parent,kind) => {
+                    const drawings={tar:'<path d="M0 65Q38 19 75 53T140 38V88H0Z" fill="#9cc852"/><path d="M0 82Q60 38 140 65V90H0Z" fill="#508e27"/><g fill="#ffe4a5" stroke="#c66c2c" stroke-width="1"><path d="M58 70V40l17-10 17 10v30Z"/><path d="M79 64V21h19v43Z"/><path d="M75 21l14-15 14 15Z" fill="#ed8b40"/><path d="M85 29h7v13h-7zM65 48h8v14h-8z" fill="#a96032"/><path d="M89 6V0M85 3h8"/></g><g fill="#8d399c" stroke="#64266f" stroke-width=".6"><circle cx="113" cy="64" r="6"/><circle cx="125" cy="64" r="6"/><circle cx="119" cy="74" r="6"/><circle cx="113" cy="83" r="5"/><circle cx="125" cy="82" r="5"/></g><path d="M118 60q-15-20-24-6q7 10 24 6m0 0q17-22 22-9q-5 13-22 9" fill="#367f2d"/>',sc:'<g fill="none" stroke="#f49bcf" stroke-width="1.5"><path d="M14 71V41h20V22h7V12h5v10h7v19h12V22h7V12h5v10h7v19h15v30M35 22q9-17 18 0M66 22q9-17 18 0M44 12V5m-4 3h8M74 12V5m-4 3h8M46 71V52h21v19M26 71V52h8v19M79 71V52h8v19M104 71q9-25 3-46m0 0q-18-19-26-4m26 4q-1-27 14-23m-14 23q23-20 31-4m-31 4q19 1 25 17"/></g><g fill="#d84393" fill-opacity=".7" stroke="#ff9bd3" stroke-width=".7"><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(0 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(72 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(144 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(216 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(288 118 56)"/><circle cx="118" cy="56" r="4" fill="#ffd5a0"/></g>',cam:'<g transform="rotate(-12 72 42)"><rect x="30" y="20" width="75" height="48" rx="9" fill="#075777" stroke="#8de2e4"/><rect x="37" y="25" width="61" height="10" rx="2" fill="#d6f8ff"/><rect x="79" y="42" width="25" height="16" rx="4" fill="#139caf"/><circle cx="88" cy="50" r="3" fill="white"/></g><g fill="#ffcf56" stroke="#d89521"><ellipse cx="109" cy="73" rx="14" ry="6"/><path d="M95 59v14q14 10 28 0V59Z"/><ellipse cx="109" cy="59" rx="14" ry="6"/><ellipse cx="128" cy="80" rx="11" ry="5"/><path d="M117 72v8q11 8 22 0v-8Z"/><ellipse cx="128" cy="72" rx="11" ry="5"/></g>'};
+                    const a=el('div','','position:absolute;right:0;bottom:0;width:104px;height:67px;pointer-events:none;opacity:.95',parent);
+                    a.innerHTML='<svg viewBox="0 0 140 90" width="100%" height="100%">'+drawings[kind]+'</svg>';
                 };
                 this.eGui = document.createElement('div');
-                this.eGui.style.cssText = 'width:330px;min-height:390px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:14px;background:'+bg+';color:#17212b;border:1px solid '+primary+';border-radius:10px;box-shadow:0 4px 16px #0003;font:13px sans-serif';
-                const header = el('div','','background:linear-gradient(120deg,'+primary+','+accent+');color:white;padding:14px 12px;border-radius:9px;margin-bottom:8px',this.eGui);
-                el('div',city,'font-size:11px;font-weight:600;letter-spacing:.4px',header);
-                el('div','Registrar pago','font-size:20px;font-weight:700;margin-top:4px',header);
-                const line = (label,value) => {
-                    const row = el('div','','display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid '+tint,this.eGui);
-                    el('span',label,'font-size:13px;color:'+ink,row);
-                    el('strong',value,'font-size:15px;text-align:right',row);
-                };
-                line('Total Bs.',this.total.toFixed(2));
-                line('Pagado hasta ahora',this.conocido ? this.pagado.toFixed(2) : 'sin registro');
-                const label = document.createElement('label');
-                label.textContent = 'Nuevo pago (Bs.)';
-                label.style.cssText = 'display:block;margin-top:8px;font-size:12px;font-weight:600;color:'+ink;
-                this.input = document.createElement('input');
-                this.input.type = 'number'; this.input.min = '0'; this.input.step = '0.01';
-                this.input.max = String(this.restante); this.input.placeholder = '0.00';
-                this.input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 10px;margin:6px 0;background:white;color:#17212b;border:1px solid '+accent+';border-radius:5px;font:600 14px sans-serif';
-                label.appendChild(this.input); this.eGui.appendChild(label);
-                this.preview = el('div','','background:'+tint+';color:'+ink+';padding:15px 8px;border-radius:9px;text-align:center;font-weight:700;font-size:18px;margin-top:4px',this.eGui);
-                this.button = document.createElement('button'); this.button.type = 'button';
-                this.button.textContent = 'Guardar pago';
-                this.button.style.cssText = 'margin-top:7px;width:100%;padding:12px;cursor:pointer;background:'+accent+';color:white;border:0;border-radius:6px;font:700 12px sans-serif';
-                this.eGui.appendChild(this.button);
+                this.eGui.style.cssText='width:330px;height:390px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;background:'+(dark?'linear-gradient(145deg,#2a1936,#48204f)':bg)+';color:'+ink+';border:1px solid '+edge+';border-radius:15px;box-shadow:0 10px 28px #0005;font:13px Arial,sans-serif;overflow:hidden';
+                const header=el('div','','position:relative;overflow:hidden;flex:none;height:76px;box-sizing:border-box;padding:9px 10px;border-radius:11px;background:'+(dark?'linear-gradient(135deg,#ae277b,#3a2049 48%,#54244f)':tar?'linear-gradient(130deg,#ffce51,#ff8414 45%,#478d24 80%)':'linear-gradient(125deg,#2868bc,#4c94e6 55%,#1cb0b9)')+';color:white',this.eGui);
+                art(header,dark?'sc':tar?'tar':'cam');
+                const name=el('div',city,'position:relative;font:'+ (dark?'italic bold 17px Georgia':'bold 13px Arial')+';color:'+(dark?'#ffd3e7':'#fff')+';margin-bottom:6px',header);
+                const hrow=el('div','','position:relative;display:flex;align-items:center;gap:7px',header); icon(hrow,'card','#ffffff',25); el('strong','Registrar pago','font-size:19px',hrow);
+                const cancel=()=>{this.confirmado=false;params.stopEditing(true);};
+                const close=el('button','×','position:absolute;right:5px;top:3px;background:transparent;border:0;color:white;font-size:22px;line-height:24px;cursor:pointer',header); close.type='button';close.setAttribute('aria-label','Cancelar');close.addEventListener('click',cancel);
+                this.status=el('div','','align-self:center;background:'+(dark?'#174955':tar?'#ffe8ac':'#d2f5ef')+';color:'+(dark?'#a1faff':tar?'#305b19':'#07656d')+';border-radius:20px;padding:4px 12px;font-weight:700;font-size:12px',this.eGui);
+                const line=(label,value,type,col)=>{const row=el('div','','display:flex;align-items:center;gap:8px;background:'+panel+';border-radius:8px;padding:8px 9px;min-height:30px;box-sizing:border-box',this.eGui);icon(row,type,col,19);el('span',label,'flex:1;font-size:13px',row);el('strong',value,'font-size:15px;white-space:nowrap',row);};
+                line('Total Bs.',this.total.toFixed(2),'receipt',dark?'#fce5fb':primary);
+                line('Pagado hasta ahora',this.conocido?this.pagado.toFixed(2):'sin registro','coins',dark?'#ffce72':tar?'#e98a14':primary);
+                const label=el('label','','display:flex;align-items:center;gap:7px;background:'+panel+';padding:7px;border-radius:8px',this.eGui);icon(label,'card',dark?'#fba2d4':accent,20);el('span','Importe pagado','flex:1;font-weight:700;font-size:13px',label);
+                this.input=document.createElement('input'); this.input.type='number';this.input.min='0';this.input.step='0.01';this.input.max=String(this.restante);this.input.placeholder='0.00';this.input.setAttribute('aria-label','Importe pagado en Bs.');
+                this.input.style.cssText='width:114px;min-width:0;box-sizing:border-box;padding:8px 6px;background:'+(dark?'#45264f':'#fff')+';color:'+ink+';border:2px solid '+accent+';border-radius:8px;font:700 16px Arial;outline:none;box-shadow:0 0 8px '+(dark?'#ee53a866':'#0000');label.appendChild(this.input);
+                const summary=el('div','','position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:12px;flex:1;min-height:65px;box-sizing:border-box;background:'+(dark?'linear-gradient(145deg,#8b255f,#541e50 70%,#e34096)':tar?'linear-gradient(135deg,#dce9b4,#fff1c9 70%,#9bc34e)':'linear-gradient(135deg,#d4f8f6,#b9e6ef 75%,#72d1d3)')+';border:1px solid '+edge+';color:'+balance,this.eGui);
+                const coin=el('div','','display:flex;align-items:center;justify-content:center;flex:none;width:39px;height:39px;border-radius:50%;background:'+(dark?'#a83d78':tar?'#ef8a18':'#91e3df'),summary);icon(coin,'wallet',dark?'#ffe0a1':tar?'#fff':'#086c79',26);
+                const sums=el('div','','position:relative;flex:1;min-width:0',summary);el('div','Saldo pendiente','font-weight:700;font-size:13px;margin-bottom:3px',sums);this.preview=el('div','','font-weight:800;font-size:23px;line-height:1.1;white-space:nowrap',sums);
+                const actions=el('div','','display:flex;gap:8px;margin-top:auto',this.eGui);
+                const cancelBtn=el('button','Cancelar','flex:0.8;padding:9px 5px;border-radius:8px;border:1px solid '+edge+';background:'+(dark?'#49264f':'#f3eee6')+';color:'+ink+';font:700 13px Arial;cursor:pointer',actions);cancelBtn.type='button';cancelBtn.addEventListener('click',cancel);
+                this.button=el('button','✓ Guardar pago','flex:1.3;padding:9px 4px;border:1px solid '+edge+';border-radius:8px;background:'+(dark?'linear-gradient(#ff9ccc,#e64293)':tar?'linear-gradient(#8cc638,#398719)':'linear-gradient(#13bac0,#008c98)')+';color:'+(dark?'#34102d':'white')+';font:700 13px Arial;cursor:pointer;box-shadow:0 2px 4px #0003',actions);this.button.type='button';
                 const update = () => {
                     const n = Number(this.input.value);
                     const ok = this.input.value.trim() !== '' && Number.isFinite(n) && n >= 0 &&
@@ -2499,7 +2504,9 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                         (n > 0 || !this.conocido) && this.total > 0;
                     this.button.disabled = !ok;
                     this.button.style.opacity = ok ? '1' : '0.5';
-                    this.preview.textContent = 'Saldo: ' + Math.max(0, this.restante - (Number.isFinite(n) ? n : 0)).toFixed(2) + ' Bs.';
+                    const visualSaldo = Math.max(0, this.restante - (Number.isFinite(n) ? n : 0));
+                    this.preview.textContent = visualSaldo.toFixed(2) + ' Bs.';
+                    this.status.textContent = this.total <= 0 ? 'Sin precio' : visualSaldo === 0 ? 'Pagado' : (this.pagado + (Number.isFinite(n) ? n : 0) > 0 ? 'Pago parcial' : 'Pendiente');
                 };
                 const save = () => {
                     update(); if (this.button.disabled) return;
