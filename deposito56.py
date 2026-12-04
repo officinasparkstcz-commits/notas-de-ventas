@@ -4565,6 +4565,12 @@ with st.expander(inventory_expander_label, expanded=False):
     )
 
     data_inv = []
+    # Conservar incluso ventas individuales cuyo saldo neto sea cero.
+    claves_historicas_deposito = {
+        clave_categoria_inventario(categoria_para_deposito(nombre))
+        for sede in ["SANTACRUZ", "TARIJA", "CAMIONCITO"]
+        for nombre in st.session_state.tablas[sede]["Categoría"]
+    }
 
     for cat in CATEGORIAS_DEPOSITO:
         ingreso_sc = int(
@@ -4591,6 +4597,16 @@ with st.expander(inventory_expander_label, expanded=False):
         ingreso_total = ingreso_sc + ingreso_tj + ingreso_cam
         salida_total = salida_sc + salida_tj + salida_cam
         stock_total = stock_sc + stock_tj + stock_cam
+
+        # Ocultar solo categorías eliminadas sin movimientos ni existencias.
+        if (
+            cat in CATEGORIAS_ELIMINADAS
+            and clave_categoria_inventario(cat) not in claves_historicas_deposito
+            and not any((ingreso_sc, ingreso_tj, ingreso_cam,
+                         salida_sc, salida_tj, salida_cam,
+                         stock_sc, stock_tj, stock_cam))
+        ):
+            continue
 
         nombre_visible = (
             f"{cat} (ELIMINADO)" if cat in CATEGORIAS_ELIMINADAS else cat
