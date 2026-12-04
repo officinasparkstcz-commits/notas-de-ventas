@@ -180,7 +180,7 @@ COLUMNAS_VISIBLES_NOTAS = [
 
 # _id es interno y permanece oculto en la tabla. Permite actualizar una sola
 # fila en Supabase sin borrar ni reconstruir las demás notas.
-COLUMNAS_NOTAS = ["_id", *COLUMNAS_VISIBLES_NOTAS]
+COLUMNAS_NOTAS = ["_id", *COLUMNAS_VISIBLES_NOTAS, "_pagado_bs"]
 
 
 def entero_seguro(valor, predeterminado=0):
@@ -1817,7 +1817,7 @@ def cargar_tabla(sede):
             .table("ventas")
             .select(
                 "id,nro_nota,fecha,cliente,categoria,descripcion,cantidad,"
-                "precio_unitario,precio_total,precio_dolar"
+                "precio_unitario,precio_total,precio_dolar,pagado_bs"
             )
             .eq("sede", sede)
             .order("id")
@@ -1853,6 +1853,8 @@ def cargar_tabla(sede):
                 ),
                 "Precio Total (Bs.)": decimal_seguro(fila.get("precio_total")),
                 "Precio en Dólar": decimal_seguro(fila.get("precio_dolar")),
+                "_pagado_bs": (None if fila.get("pagado_bs") is None
+                               else decimal_seguro(fila["pagado_bs"])),
             }
         )
 
@@ -1938,6 +1940,8 @@ def guardar_cambios_notas(sede, anterior, editado):
         if antes == despues:
             continue
 
+        # La columna dolar ya no se edita en las tablas PC.
+        despues.pop("precio_dolar", None)
         despues.update(
             {
                 "actualizado_por": usuario_actual(),
@@ -2183,7 +2187,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
     firma_filas = hashlib.sha1(
         ("|".join(ids_filas) + f"|{len(df_grid)}").encode("utf-8")
     ).hexdigest()[:12]
-    clave_visual = f"{key}_{firma_filas}"
+    clave_visual = f"{key}_{firma_filas}_{st.session_state.get(f'pago_revision_{sede}', 0)}"
 
     # Una altura explícita evita que el componente colapse al reconstruirse.
     altura_grid = min(
@@ -2223,6 +2227,9 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         df_grid["Cantidad"] * df_grid["Precio Unitario (Bs.)"]
     )
 
+    # Sustituye visualmente la ultima columna sin cambiar las demas medidas.
+    df_grid["_pago_solicitud"] = ""
+    df_grid["Saldo (Bs.)"] = 0.0
     constructor = GridOptionsBuilder.from_dataframe(df_grid)
     constructor.configure_default_column(
         editable=puede_editar,
@@ -2435,16 +2442,86 @@ def editor_coloreado_aggrid(dataframe, sede, key):
             "function(params) { return Number(params.value || 0).toFixed(2); }"
         ),
     )
+    for campo in ("Precio en Dólar", "_pagado_bs", "_pago_solicitud"):
+        constructor.configure_column(campo, hide=True, editable=False,
+                                     suppressColumnsToolPanel=True)
+    editor_pago = JsCode("""
+        class EditorPago {
+            init(params) {
+                this.params = params;
+                this.confirmado = false;
+                this.total = Math.round(Math.max(0, Number(params.data['Cantidad']) || 0) *
+                    Math.max(0, Number(params.data['Precio Unitario (Bs.)']) || 0) * 100) / 100;
+                const p = params.data['_pagado_bs'];
+                this.conocido = p !== null && p !== undefined && p !== '' && Number.isFinite(Number(p));
+                this.pagado = this.conocido ? Number(p) : 0;
+                this.restante = Math.max(0, Math.round((this.total - this.pagado) * 100) / 100);
+                this.eGui = document.createElement('div');
+                this.eGui.style.cssText = 'width:220px;padding:10px;background:white;color:#17212b;border:1px solid #8a9baa;border-radius:7px;box-shadow:0 4px 16px #0003;font:13px sans-serif';
+                const texto = document.createElement('div');
+                texto.textContent = 'Total: ' + this.total.toFixed(2) + ' Bs. | Pagado: ' + (this.conocido ? this.pagado.toFixed(2) : 'sin registro');
+                this.eGui.appendChild(texto);
+                const label = document.createElement('label');
+                label.textContent = 'Nuevo pago (Bs.)';
+                label.style.display = 'block'; label.style.marginTop = '8px';
+                this.input = document.createElement('input');
+                this.input.type = 'number'; this.input.min = '0'; this.input.step = '0.01';
+                this.input.max = String(this.restante); this.input.placeholder = '0.00';
+                this.input.style.cssText = 'width:100%;box-sizing:border-box;padding:5px;margin:4px 0';
+                label.appendChild(this.input); this.eGui.appendChild(label);
+                this.preview = document.createElement('div'); this.eGui.appendChild(this.preview);
+                this.button = document.createElement('button'); this.button.type = 'button';
+                this.button.textContent = 'Guardar pago';
+                this.button.style.cssText = 'margin-top:7px;width:100%;padding:6px;cursor:pointer';
+                this.eGui.appendChild(this.button);
+                const update = () => {
+                    const n = Number(this.input.value);
+                    const ok = this.input.value.trim() !== '' && Number.isFinite(n) && n >= 0 &&
+                        n <= this.restante && Math.abs(n * 100 - Math.round(n * 100)) < 0.00001 &&
+                        (n > 0 || !this.conocido) && this.total > 0;
+                    this.button.disabled = !ok;
+                    this.preview.textContent = 'Saldo: ' + Math.max(0, this.restante - (Number.isFinite(n) ? n : 0)).toFixed(2) + ' Bs.';
+                };
+                const save = () => {
+                    update(); if (this.button.disabled) return;
+                    this.confirmado = true;
+                    this.solicitud = JSON.stringify({importe:Number(this.input.value),
+                        esperado:this.conocido ? this.pagado : null, total:this.total,
+                        token: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)});
+                    params.stopEditing();
+                };
+                this.input.addEventListener('input', update);
+                this.input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); save(); }
+                    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); params.stopEditing(true); }
+                    else { e.stopPropagation(); }
+                });
+                this.button.addEventListener('click', save);
+                update();
+            }
+            getGui() { return this.eGui; }
+            afterGuiAttached() { this.input.focus(); }
+            isPopup() { return true; }
+            isCancelAfterEnd() { return !this.confirmado; }
+            getValue() { return this.solicitud || ''; }
+        }
+    """)
     constructor.configure_column(
-        "Precio en Dólar",
-        header_name="Tot. $",
-        minWidth=76,
-        flex=0.82,
-        type=["numericColumn"],
-        valueParser=numero_parser,
-        valueFormatter=JsCode(
-            "function(params) { return Number(params.value || 0).toFixed(2); }"
-        ),
+        "Saldo (Bs.)", header_name="Saldo Bs.", minWidth=76, flex=0.82,
+        type=["numericColumn"], cellDataType=False, singleClickEdit=False, cellEditorPopup=True,
+        editable=puede_editar, cellEditor=editor_pago,
+        valueGetter=JsCode("""function(params) {
+            const p = params.data['_pagado_bs'];
+            if (p === null || p === undefined || p === '' || !Number.isFinite(Number(p))) return null;
+            const total = Math.round(Math.max(0, Number(params.data['Cantidad']) || 0) * Math.max(0, Number(params.data['Precio Unitario (Bs.)']) || 0) * 100) / 100;
+            return Math.max(0, Math.round((total - Number(p)) * 100) / 100);
+        }"""),
+        valueSetter=JsCode("""function(params) {
+            if (typeof params.newValue !== 'string' || !params.newValue.startsWith('{')) return false;
+            params.data['_pago_solicitud'] = params.newValue;
+            return true;
+        }"""),
+        valueFormatter=JsCode("function(params) { return params.value == null ? '' : Number(params.value).toFixed(2); }"),
     )
 
     estilo_fila = JsCode(
@@ -2456,8 +2533,11 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 params.data && params.data['Precio Unitario (Bs.)']
             ) || 0;
 
-            // Precio unitario vacío o igual a 0 = venta a crédito.
-            if (precioUnitario <= 0) {{
+            // Conserva el credito original y agrega el saldo registrado.
+            const p = params.data['_pagado_bs'];
+            const total = Math.round(Math.max(0, Number(params.data['Cantidad']) || 0) * Math.max(0, precioUnitario) * 100) / 100;
+            const saldoPendiente = p !== null && p !== undefined && p !== '' && Number.isFinite(Number(p)) && Math.round((total - Number(p)) * 100) > 0;
+            if (precioUnitario <= 0 || saldoPendiente) {{
                 return {{
                     backgroundColor: '#FFE66D',
                     color: '#3A2A00',
@@ -2489,7 +2569,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 params.data['Precio Total (Bs.)'] = cantidad * precio;
                 params.api.refreshCells({
                     rowNodes: [params.node],
-                    columns: ['Precio Total (Bs.)'],
+                    columns: ['Precio Total (Bs.)', 'Saldo (Bs.)'],
                     force: true
                 });
 
@@ -3829,7 +3909,9 @@ CATEGORIAS_PRODUCTO = cargar_catalogo_compartido_pc()
 # 2. CARGA DE DATOS COMPARTIDOS DESDE SUPABASE
 # session_state mantiene la interfaz rápida; Supabase conserva y comparte
 # todos los datos entre los equipos sin recrear las tablas.
-if "tablas" not in st.session_state:
+if "tablas" not in st.session_state or any(
+    "_pagado_bs" not in df.columns for df in st.session_state.tablas.values()
+):
     st.session_state.tablas = {
         sede: cargar_tabla(sede)
         for sede in SEDES
@@ -3964,6 +4046,9 @@ def mostrar_seccion_notas(t):
         df_actual = st.session_state.tablas[tid].copy()
 
         with col_izq:
+            aviso_pago = st.session_state.pop(f"pago_aviso_{tid}", None)
+            if aviso_pago:
+                (st.toast if aviso_pago[0] else st.error)(aviso_pago[1])
             col_b1, col_b2, _ = st.columns([1.5, 2, 4])
             with col_b1:
                 if st.button(
@@ -4062,6 +4147,13 @@ def mostrar_seccion_notas(t):
                     * df_editado["Precio Unitario (Bs.)"]
                 )
 
+                # Los pagos son una operacion independiente de la edicion normal.
+                solicitudes = [(entero_seguro(f.get("_id")), f.get("_pago_solicitud"))
+                               for _, f in df_editado.iterrows()
+                               if isinstance(f.get("_pago_solicitud"), str) and f["_pago_solicitud"].startswith("{")]
+                previos = df_actual.set_index("_id")
+                df_editado["_pagado_bs"] = df_editado["_id"].map(previos["_pagado_bs"])
+                df_editado["Precio en Dólar"] = df_editado["_id"].map(previos["Precio en Dólar"])
                 # Conserva el ID remoto oculto y actualiza únicamente las filas
                 # realmente modificadas. Nunca se elimina ni reemplaza la tabla.
                 df_editado = df_editado.reindex(columns=COLUMNAS_NOTAS)
@@ -4071,6 +4163,34 @@ def mostrar_seccion_notas(t):
                     df_actual,
                     df_editado,
                 )
+                if solicitudes and puede_editar_sede(tid):
+                    try:
+                        if cantidad_cambios:
+                            raise ValueError("Se guardaron cambios en la nota. Vuelve a registrar el pago con el total actualizado.")
+                        if len(solicitudes) != 1:
+                            raise ValueError("Registra un pago a la vez.")
+                        identificador, solicitud = solicitudes[0]
+                        if identificador not in previos.index:
+                            raise ValueError("Fila no reconocida.")
+                        pago = json.loads(solicitud)
+                        obtener_supabase().rpc("registrar_pago_bs_pc", {
+                            "p_id": identificador, "p_sede": tid,
+                            "p_importe": pago["importe"], "p_esperado": pago["esperado"],
+                            "p_total": pago["total"], "p_token": pago["token"],
+                            "p_operador": usuario_actual(),
+                        }).execute()
+                        st.session_state[f"pago_aviso_{tid}"] = (True, "Pago guardado.")
+                    except Exception:
+                        st.session_state[f"pago_aviso_{tid}"] = (False, "No se pudo confirmar el pago. Revisa el saldo actualizado antes de intentarlo otra vez.")
+                    recargar_sede(tid)
+                    st.session_state[f"pago_revision_{tid}"] = st.session_state.get(f"pago_revision_{tid}", 0) + 1
+                    if _fragment_decorator is not None and hasattr(st, "fragment"):
+                        try:
+                            st.rerun(scope="fragment")
+                        except st.errors.StreamlitAPIException:
+                            st.rerun()
+                    else:
+                        st.rerun()
                 if cantidad_cambios:
                     recargar_sede(tid)
                     st.rerun()
