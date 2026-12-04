@@ -4780,43 +4780,43 @@ with st.expander(inventory_expander_label, expanded=False):
             df_inv_actual,
             column_config={
                 "Producto": st.column_config.TextColumn(
-                    "Producto", disabled=True, width=170
+                    "Producto", disabled=True, width=220
                 ),
                 "Ing. Santa Cruz": st.column_config.NumberColumn(
-                    "Ing. Santa Cruz", min_value=0, step=1, width=115
+                    "Ing. SC", min_value=0, step=1, width=65
                 ),
                 "Ing. Tarija": st.column_config.NumberColumn(
-                    "Ing. Tarija", min_value=0, step=1, width=100
+                    "Ing. TJ", min_value=0, step=1, width=65
                 ),
                 "Ing. Camioncito": st.column_config.NumberColumn(
-                    "Ing. Camioncito", min_value=0, step=1, width=115
+                    "Ing. CAM", min_value=0, step=1, width=65
                 ),
                 "Sal. Santa Cruz": st.column_config.NumberColumn(
-                    "Sal. Santa Cruz", disabled=True, width=115
+                    "Sal. SC", disabled=True, width=65
                 ),
                 "Sal. Tarija": st.column_config.NumberColumn(
-                    "Sal. Tarija", disabled=True, width=100
+                    "Sal. TJ", disabled=True, width=65
                 ),
                 "Sal. Camioncito": st.column_config.NumberColumn(
-                    "Sal. Camioncito", disabled=True, width=115
+                    "Sal. CAM", disabled=True, width=65
                 ),
                 "Stock Santa Cruz": st.column_config.NumberColumn(
-                    "Stock Santa Cruz", disabled=True, width=120
+                    "Stk SC", disabled=True, width=65
                 ),
                 "Stock Tarija": st.column_config.NumberColumn(
-                    "Stock Tarija", disabled=True, width=105
+                    "Stk TJ", disabled=True, width=65
                 ),
                 "Stock Camioncito": st.column_config.NumberColumn(
-                    "Stock Camioncito", disabled=True, width=125
+                    "Stk CAM", disabled=True, width=65
                 ),
                 "Ingreso Total": st.column_config.NumberColumn(
-                    "Ingreso Total", disabled=True, width=105
+                    "Tot. Ing.", disabled=True, width=65
                 ),
                 "Salida Total": st.column_config.NumberColumn(
-                    "Salida Total", disabled=True, width=105
+                    "Tot. Sal.", disabled=True, width=65
                 ),
                 "Stock Total": st.column_config.NumberColumn(
-                    "Stock Total", disabled=True, width=105
+                    "Tot. Stk", disabled=True, width=65
                 ),
             },
             hide_index=True,
