@@ -2456,23 +2456,41 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 this.conocido = p !== null && p !== undefined && p !== '' && Number.isFinite(Number(p));
                 this.pagado = this.conocido ? Number(p) : 0;
                 this.restante = Math.max(0, Math.round((this.total - this.pagado) * 100) / 100);
+                const themes = {
+                    SANTACRUZ: ['Santa Cruz','#a42383','#e83e92','#fce7f3','#63164e','#fff7fb'],
+                    TARIJA: ['Tarija','#c76a09','#458517','#eaf5d6','#315b12','#fff8e9'],
+                    CAMIONCITO: ['Camioncito','#1765b5','#008c95','#d6f5f3','#07656d','#f3faff']
+                };
+                const [city,primary,accent,tint,ink,bg] = themes[SEDE_ESTILO_PAGO] || themes.CAMIONCITO;
+                const el = (tag, text, css, parent) => {
+                    const e = document.createElement(tag);
+                    e.textContent = text; e.style.cssText = css;
+                    parent.appendChild(e); return e;
+                };
                 this.eGui = document.createElement('div');
-                this.eGui.style.cssText = 'width:220px;padding:10px;background:white;color:#17212b;border:1px solid #8a9baa;border-radius:7px;box-shadow:0 4px 16px #0003;font:13px sans-serif';
-                const texto = document.createElement('div');
-                texto.textContent = 'Total: ' + this.total.toFixed(2) + ' Bs. | Pagado: ' + (this.conocido ? this.pagado.toFixed(2) : 'sin registro');
-                this.eGui.appendChild(texto);
+                this.eGui.style.cssText = 'width:330px;min-height:390px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:14px;background:'+bg+';color:#17212b;border:1px solid '+primary+';border-radius:10px;box-shadow:0 4px 16px #0003;font:13px sans-serif';
+                const header = el('div','','background:linear-gradient(120deg,'+primary+','+accent+');color:white;padding:14px 12px;border-radius:9px;margin-bottom:8px',this.eGui);
+                el('div',city,'font-size:11px;font-weight:600;letter-spacing:.4px',header);
+                el('div','Registrar pago','font-size:20px;font-weight:700;margin-top:4px',header);
+                const line = (label,value) => {
+                    const row = el('div','','display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid '+tint,this.eGui);
+                    el('span',label,'font-size:13px;color:'+ink,row);
+                    el('strong',value,'font-size:15px;text-align:right',row);
+                };
+                line('Total Bs.',this.total.toFixed(2));
+                line('Pagado hasta ahora',this.conocido ? this.pagado.toFixed(2) : 'sin registro');
                 const label = document.createElement('label');
                 label.textContent = 'Nuevo pago (Bs.)';
-                label.style.display = 'block'; label.style.marginTop = '8px';
+                label.style.cssText = 'display:block;margin-top:8px;font-size:12px;font-weight:600;color:'+ink;
                 this.input = document.createElement('input');
                 this.input.type = 'number'; this.input.min = '0'; this.input.step = '0.01';
                 this.input.max = String(this.restante); this.input.placeholder = '0.00';
-                this.input.style.cssText = 'width:100%;box-sizing:border-box;padding:5px;margin:4px 0';
+                this.input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 10px;margin:6px 0;background:white;color:#17212b;border:1px solid '+accent+';border-radius:5px;font:600 14px sans-serif';
                 label.appendChild(this.input); this.eGui.appendChild(label);
-                this.preview = document.createElement('div'); this.eGui.appendChild(this.preview);
+                this.preview = el('div','','background:'+tint+';color:'+ink+';padding:15px 8px;border-radius:9px;text-align:center;font-weight:700;font-size:18px;margin-top:4px',this.eGui);
                 this.button = document.createElement('button'); this.button.type = 'button';
                 this.button.textContent = 'Guardar pago';
-                this.button.style.cssText = 'margin-top:7px;width:100%;padding:6px;cursor:pointer';
+                this.button.style.cssText = 'margin-top:7px;width:100%;padding:12px;cursor:pointer;background:'+accent+';color:white;border:0;border-radius:6px;font:700 12px sans-serif';
                 this.eGui.appendChild(this.button);
                 const update = () => {
                     const n = Number(this.input.value);
@@ -2480,6 +2498,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                         n <= this.restante && Math.abs(n * 100 - Math.round(n * 100)) < 0.00001 &&
                         (n > 0 || !this.conocido) && this.total > 0;
                     this.button.disabled = !ok;
+                    this.button.style.opacity = ok ? '1' : '0.5';
                     this.preview.textContent = 'Saldo: ' + Math.max(0, this.restante - (Number.isFinite(n) ? n : 0)).toFixed(2) + ' Bs.';
                 };
                 const save = () => {
@@ -2505,7 +2524,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
             isCancelAfterEnd() { return !this.confirmado; }
             getValue() { return this.solicitud || ''; }
         }
-    """)
+    """.replace("SEDE_ESTILO_PAGO", json.dumps(sede)))
     constructor.configure_column(
         "Saldo (Bs.)", header_name="Saldo Bs.", minWidth=76, flex=0.82,
         type=["numericColumn"], cellDataType=False, singleClickEdit=False, cellEditorPopup=True,
