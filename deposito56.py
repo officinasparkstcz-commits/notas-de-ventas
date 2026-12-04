@@ -4776,8 +4776,14 @@ with st.expander(inventory_expander_label, expanded=False):
     df_inv_actual = pd.DataFrame(data_inv)
 
     with st.container(key="inventario_colores"):
+        deposito_styled = (df_inv_actual.style
+            .set_properties(subset=["Producto"], **{"font-weight": "bold", "background-color": "#F0F2F5"})
+            .set_properties(subset=["Sal. Santa Cruz", "Sal. Tarija", "Sal. Camioncito"], **{"background-color": "#FCE8EF"})
+            .set_properties(subset=["Stock Santa Cruz", "Stock Tarija", "Stock Camioncito"], **{"background-color": "#E4F0FC"})
+            .set_properties(subset=["Ingreso Total", "Salida Total", "Stock Total"], **{"background-color": "#FFF3CB"})
+        )
         df_inv_editado = st.data_editor(
-            df_inv_actual,
+            deposito_styled,
             column_config={
                 "Producto": st.column_config.TextColumn(
                     "Producto", disabled=True, width=220
