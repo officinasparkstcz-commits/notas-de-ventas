@@ -2651,18 +2651,22 @@ def editor_coloreado_aggrid(dataframe, sede, key):
 
     opciones_notas = constructor.build()
     titoli = {"Eliminar":"×", "Nro Nota":"Nº", "Fecha":"Fecha", "Cliente":"Cliente", "Categoría":"Producto", "Descripción":"Descripción", "Cantidad":"Cant.", "Precio Unitario (Bs.)":"P.U.", "Precio Total (Bs.)":"Total", "Saldo (Bs.)":"Saldo"}
+    # Larghezze iniziali in CSS px, ricavate dalla prova approvata.
+    anchos_iniciales = {"Eliminar":28, "Nro Nota":38, "Fecha":80, "Cliente":98,
+        "Categoría":167, "Descripción":85, "Cantidad":40,
+        "Precio Unitario (Bs.)":52, "Precio Total (Bs.)":62, "Saldo (Bs.)":60}
     for col in opciones_notas["columnDefs"]:
         campo = col.get("field")
         if campo not in titoli: continue
         col.pop("maxWidth", None)
-        col.update(headerName=titoli[campo], minWidth=24, width=80, flex=0, suppressSizeToFit=True, tooltipField=campo)
+        col.update(headerName=titoli[campo], minWidth=24, width=anchos_iniciales[campo], flex=0, suppressSizeToFit=True, tooltipField=campo)
         if campo == "Cliente": col["cellClass"] = "nr-nota-cliente"
         if campo == "Categoría": col["cellClass"] = "nr-nota-producto"
         if campo == "Fecha": col["cellClass"] = "nr-nota-fecha"
         if campo == "Descripción": col.update(wrapText=False, autoHeight=False, flex=1, minWidth=85)
     medir = JsCode(r"""
     function(p) {
-      const api=p.api, ca=p.columnApi || api;
+      const api=p.api, ca=typeof api.setColumnWidths==='function'?api:(p.columnApi || api);
       const ctx=document.createElement('canvas').getContext('2d');
       const campos=['Eliminar','Nro Nota','Fecha','Cliente','Categoría','Cantidad','Precio Unitario (Bs.)','Precio Total (Bs.)','Saldo (Bs.)'];
       const fonts={'Cliente':'700 15px Arial','Categoría':'700 14px Arial','Fecha':'400 13px Arial'};
@@ -2686,7 +2690,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         widths[k]=Math.max(28,m+12,med(labels[k]||'', '700 12px Arial')+10);
       }
       
-      const sizes=Object.entries(widths).filter(([k])=>ca.getColumn(k)&&ca.getColumn(k).isVisible()).map(([key,newWidth])=>({key,newWidth}));
+      const sizes=Object.entries(widths).filter(([k])=>{const c=typeof ca.getColumn==='function'?ca.getColumn(k):null;return c&&c.isVisible();}).map(([key,newWidth])=>({key,newWidth:Math.max(newWidth,key==='Saldo (Bs.)'?60:24)}));
       if(typeof ca.setColumnWidths==='function')ca.setColumnWidths(sizes,true);
       else if(typeof ca.setColumnWidth==='function')sizes.forEach(x=>ca.setColumnWidth(x.key,x.newWidth,true));
     }
@@ -2725,6 +2729,13 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 "padding": "0 4px !important",
             },
             **{".ag-header-cell-menu-button, .ag-header-cell-filter-button": {"position":"absolute", "right":"0", "opacity":"0", "background":"#ffffff", "z-index":"2"}, ".ag-header-cell:hover .ag-header-cell-menu-button, .ag-header-cell:hover .ag-header-cell-filter-button, .ag-header-cell:focus-within .ag-header-cell-menu-button, .ag-header-cell:focus-within .ag-header-cell-filter-button": {"opacity":"1"}, ".ag-header-cell-label": {"gap":"0", "justify-content":"center"}, ".ag-cell-wrapper, .ag-cell-value": {"min-width":"0", "max-width":"100%"}},
+            ".ag-header-cell-menu-button": {"position":"absolute !important", "right":"0 !important", "opacity":"0 !important", "z-index":"2", "background":"#ffffff"},
+            ".ag-header-cell:hover .ag-header-cell-menu-button": {"opacity":"1 !important"},
+            ".ag-header-cell:focus-within .ag-header-cell-menu-button": {"opacity":"1 !important"},
+            ".ag-header-cell-filter-button": {"position":"absolute !important", "right":"0 !important", "opacity":"0 !important", "z-index":"2", "background":"#ffffff"},
+            ".ag-header-cell:hover .ag-header-cell-filter-button": {"opacity":"1 !important"},
+            ".ag-header-cell:focus-within .ag-header-cell-filter-button": {"opacity":"1 !important"},
+            ".ag-header-cell-label": {"gap":"0 !important", "justify-content":"center !important"},
             ".ag-header-cell-text": {
                 "color": "#ffffff !important",
             },
