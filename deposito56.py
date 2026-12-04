@@ -2397,8 +2397,8 @@ def editor_coloreado_aggrid(dataframe, sede, key):
     constructor.configure_column(
         "Descripción",
         header_name="Descripción",
-        minWidth=160,
-        flex=1.7,
+        minWidth=220,
+        flex=2.3,
         cellEditor="agTextCellEditor",
         wrapText=True,
         autoHeight=True,
@@ -2414,19 +2414,19 @@ def editor_coloreado_aggrid(dataframe, sede, key):
     constructor.configure_column(
         "Precio Unitario (Bs.)",
         header_name="P. unitario",
-        minWidth=86,
-        flex=0.92,
+        minWidth=78,
+        flex=0.82,
         type=["numericColumn"],
         valueParser=numero_parser,
         valueFormatter=JsCode(
-            "function(params) { return Number(params.value || 0).toFixed(2); }"
+            "function(params) { return Math.round(Number(params.value || 0)).toLocaleString('de-DE'); }"
         ),
     )
     constructor.configure_column(
         "Precio Total (Bs.)",
         header_name="Tot. Bs",
-        minWidth=82,
-        flex=0.86,
+        minWidth=78,
+        flex=0.82,
         editable=False,
         type=["numericColumn"],
         valueGetter=JsCode(
@@ -2439,7 +2439,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
             """
         ),
         valueFormatter=JsCode(
-            "function(params) { return Number(params.value || 0).toFixed(2); }"
+            "function(params) { return Math.round(Number(params.value || 0)).toLocaleString('de-DE'); }"
         ),
     )
     for campo in ("Precio en Dólar", "_pagado_bs", "_pago_solicitud"):
@@ -2547,7 +2547,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
             params.data['_pago_solicitud'] = params.newValue;
             return true;
         }"""),
-        valueFormatter=JsCode("function(params) { return params.value == null ? '' : Number(params.value).toFixed(2); }"),
+        valueFormatter=JsCode("function(params) { return params.value == null ? '' : Math.round(Number(params.value)).toLocaleString('de-DE'); }"),
     )
 
     estilo_fila = JsCode(
@@ -2627,6 +2627,15 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         """
     )
 
+    # Solo presentacion: los valores internos y los editores siguen intactos.
+    for campo in ("Cliente", "Categoría"):
+        constructor.configure_column(campo, cellClass="nr-nota-big")
+    for campo in ("Nro Nota", "Fecha", "Cantidad", "Precio Unitario (Bs.)", "Precio Total (Bs.)", "Saldo (Bs.)"):
+        constructor.configure_column(campo, cellClass="nr-nota-num")
+    constructor.configure_column("Descripción", cellClass="nr-nota-desc")
+    for campo in ("Precio Unitario (Bs.)", "Precio Total (Bs.)", "Saldo (Bs.)"):
+        constructor.configure_column(campo, useValueFormatterForExport=False)
+
     constructor.configure_grid_options(
         getRowStyle=estilo_fila,
         onCellValueChanged=recalcular_total_js,
@@ -2654,7 +2663,9 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         show_download_button=False,
         custom_css={
             ".ag-root-wrapper": {
-                "border": "1px solid rgba(35, 55, 75, 0.24) !important",
+                "border": "2px solid #102A56 !important",
+                "--ag-cell-horizontal-padding": "4px",
+                "--ag-font-family": "Arial, sans-serif",
                 "border-radius": "11px !important",
                 "overflow": "hidden !important",
             },
@@ -2665,12 +2676,21 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 "background-color": f"{colores['encabezado']} !important",
                 "color": "#ffffff !important",
                 "font-weight": "800 !important",
-                "border-right": "1px solid rgba(255,255,255,0.25) !important",
+                "border-right": "2px solid #102A56 !important",
+                "font-size": "14px !important",
+                "padding": "0 4px !important",
             },
             ".ag-header-cell-text": {
                 "color": "#ffffff !important",
             },
+            ".ag-row": {"border-bottom": "2px solid #102A56 !important"},
+            ".ag-cell.nr-nota-big": {"font-size": "18px !important", "font-weight": "700 !important"},
+            ".ag-cell.nr-nota-num": {"font-size": "16px !important", "font-weight": "600 !important", "font-variant-numeric": "tabular-nums"},
+            ".ag-cell.nr-nota-desc, .ag-cell.nr-nota-desc input, .ag-cell.nr-nota-desc textarea": {"font-size": "10px !important", "font-weight": "400 !important"},
             ".ag-cell": {
+                "border-right": "2px solid #102A56 !important",
+                "padding": "0 4px !important",
+                "font-family": "Arial, sans-serif !important",
                 "display": "flex !important",
                 "align-items": "center !important",
             },
