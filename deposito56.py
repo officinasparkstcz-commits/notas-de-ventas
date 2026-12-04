@@ -4776,100 +4776,57 @@ with st.expander(inventory_expander_label, expanded=False):
     df_inv_actual = pd.DataFrame(data_inv)
 
     with st.container(key="inventario_colores"):
-        # Presentación compacta: mantiene las claves originales y el guardado existente.
-        grupos_deposito = [
-            ("INGRESOS", ["Ing. Santa Cruz", "Ing. Tarija", "Ing. Camioncito"], "ingreso"),
-            ("SALIDAS", ["Sal. Santa Cruz", "Sal. Tarija", "Sal. Camioncito"], "salida"),
-            ("STOCK ACTUAL", ["Stock Santa Cruz", "Stock Tarija", "Stock Camioncito"], "stock"),
-            ("TOTALES", ["Ingreso Total", "Salida Total", "Stock Total"], "total"),
-        ]
-        parser_deposito = JsCode("""function(p) {
-            if (p.newValue === null || String(p.newValue).trim() === '') return p.oldValue;
-            const n = Number(p.newValue);
-            return Number.isSafeInteger(n) && n >= 0 ? n : p.oldValue;
-        }""")
-        editable_deposito = JsCode("""function(p) {
-            return !!p.data && !String(p.data.Producto || '').endsWith(' (ELIMINADO)');
-        }""")
-        defs_deposito = [{
-            "field": "Producto", "headerName": "PRODUCTO", "minWidth": 190,
-            "flex": 3.1, "editable": False, "tooltipField": "Producto",
-            "headerClass": "dep-producto-header", "cellClass": "dep-producto",
-        }]
-        for titulo, campos, tipo in grupos_deposito:
-            etiquetas = ["Ing.", "Sal.", "Stock"] if tipo == "total" else ["S. Cruz", "Tarija", "Cam."]
-            hijos = []
-            for indice, (campo, etiqueta) in enumerate(zip(campos, etiquetas)):
-                hijo = {
-                    "field": campo, "headerName": etiqueta, "headerTooltip": campo,
-                    "flex": 1, "minWidth": 52, "headerClass": "dep-" + tipo + "-sub",
-                    "cellClass": "dep-num dep-" + tipo + (" dep-separador" if indice == 2 else ""),
-                    "editable": editable_deposito if tipo == "ingreso" else False,
-                    "type": "numericColumn",
-                }
-                if tipo == "ingreso":
-                    hijo.update(valueParser=parser_deposito, cellEditor="agNumberCellEditor",
-                                cellEditorParams={"min": 0, "precision": 0, "step": 1})
-                hijos.append(hijo)
-            defs_deposito.append({"headerName": titulo, "headerClass": "dep-" + tipo + "-header",
-                                  "marryChildren": True, "children": hijos})
-        css_deposito = {
-            ".ag-root-wrapper": {"border": "1px solid #91a1af", "border-radius": "8px",
-                                 "--ag-font-size": "14px", "--ag-cell-horizontal-padding": "4px"},
-            ".ag-header-cell, .ag-header-group-cell": {"padding": "0 4px !important", "font-size": "12px !important",
-                "font-weight": "700 !important", "border-right": "1px solid #a1afba !important"},
-            ".ag-header-cell-label, .ag-header-group-cell-label": {"justify-content": "center"},
-            ".ag-cell": {"padding": "0 4px !important", "border-right": "1px solid #a1afba !important",
-                         "font-size": "14px !important", "color": "#172733 !important"},
-            ".ag-row": {"border-bottom": "1px solid #a1afba !important"},
-            ".dep-producto": {"font-size": "15px !important", "font-weight": "700 !important", "background": "#f4f7fa"},
-            ".dep-producto-header": {"background": "#34495e !important", "color": "white !important"},
-            ".dep-num": {"text-align": "center !important", "font-variant-numeric": "tabular-nums"},
-            ".dep-separador": {"border-right": "2px solid #8293a3 !important"},
-            ".ag-cell-inline-editing": {"background": "white !important"},
-        }
-        for tipo, fuerte, suave, fondo in [
-            ("ingreso", "#238044", "#c9ebd2", "#edf8ef"),
-            ("salida", "#bb386b", "#f5c5d7", "#fff0f5"),
-            ("stock", "#1969b6", "#c7e2fa", "#edf5fd"),
-            ("total", "#987000", "#ffe6a2", "#fff8dc"),
-        ]:
-            css_deposito[".dep-" + tipo + "-header"] = {"background": fuerte + " !important", "color": "white !important"}
-            css_deposito[".dep-" + tipo + "-sub"] = {"background": suave + " !important", "color": "#172733 !important"}
-            css_deposito[".dep-" + tipo] = {"background": fondo + " !important"}
-        css_deposito[".dep-total"]["font-weight"] = "700 !important"
-        respuesta_deposito = AgGrid(
+        df_inv_editado = st.data_editor(
             df_inv_actual,
-            gridOptions={
-                "columnDefs": defs_deposito,
-                "defaultColDef": {"sortable": False, "filter": False, "resizable": False,
-                                  "suppressMovable": True, "suppressHeaderMenuButton": True,
-                                  "suppressMenu": True, "editable": False},
-                "rowHeight": 42, "headerHeight": 30, "groupHeaderHeight": 30,
-                "stopEditingWhenCellsLoseFocus": True, "animateRows": False,
-                "domLayout": "normal", "singleClickEdit": True,
-                "tooltipShowDelay": 350,
+            column_config={
+                "Producto": st.column_config.TextColumn(
+                    "Producto", disabled=True, width=170
+                ),
+                "Ing. Santa Cruz": st.column_config.NumberColumn(
+                    "Ing. Santa Cruz", min_value=0, step=1, width=115
+                ),
+                "Ing. Tarija": st.column_config.NumberColumn(
+                    "Ing. Tarija", min_value=0, step=1, width=100
+                ),
+                "Ing. Camioncito": st.column_config.NumberColumn(
+                    "Ing. Camioncito", min_value=0, step=1, width=115
+                ),
+                "Sal. Santa Cruz": st.column_config.NumberColumn(
+                    "Sal. Santa Cruz", disabled=True, width=115
+                ),
+                "Sal. Tarija": st.column_config.NumberColumn(
+                    "Sal. Tarija", disabled=True, width=100
+                ),
+                "Sal. Camioncito": st.column_config.NumberColumn(
+                    "Sal. Camioncito", disabled=True, width=115
+                ),
+                "Stock Santa Cruz": st.column_config.NumberColumn(
+                    "Stock Santa Cruz", disabled=True, width=120
+                ),
+                "Stock Tarija": st.column_config.NumberColumn(
+                    "Stock Tarija", disabled=True, width=105
+                ),
+                "Stock Camioncito": st.column_config.NumberColumn(
+                    "Stock Camioncito", disabled=True, width=125
+                ),
+                "Ingreso Total": st.column_config.NumberColumn(
+                    "Ingreso Total", disabled=True, width=105
+                ),
+                "Salida Total": st.column_config.NumberColumn(
+                    "Salida Total", disabled=True, width=105
+                ),
+                "Stock Total": st.column_config.NumberColumn(
+                    "Stock Total", disabled=True, width=105
+                ),
             },
-            height=620, theme="light", allow_unsafe_jscode=True,
-            update_on=["cellValueChanged"], data_return_mode="AS_INPUT",
-            server_sync_strategy="server_wins",
-            key="editor_inventario_parcial_compacto_" + str(st.session_state.inventario_editor_version),
-            show_search=False, show_download_button=False, custom_css=css_deposito,
+            hide_index=True,
+            row_height=42,
+            height=620,
+            key=(
+                "editor_inventario_parcial_"
+                f"{st.session_state.inventario_editor_version}"
+            ),
         )
-        # Solo los ingresos pueden pasar del editor al flujo de guardado original.
-        # Cualquier respuesta incompleta o identidad inesperada se descarta.
-        df_inv_editado = df_inv_actual.copy()
-        datos_deposito = respuesta_deposito["data"] if respuesta_deposito is not None else None
-        if datos_deposito is not None:
-            recibido_deposito = pd.DataFrame(datos_deposito)
-            campos_ingreso_deposito = grupos_deposito[0][1]
-            if (len(recibido_deposito) == len(df_inv_actual)
-                    and all(c in recibido_deposito.columns for c in ["Producto", *campos_ingreso_deposito])
-                    and recibido_deposito["Producto"].tolist() == df_inv_actual["Producto"].tolist()):
-                for campo in campos_ingreso_deposito:
-                    valores = pd.to_numeric(recibido_deposito[campo], errors="coerce")
-                    validos = valores.notna() & (valores >= 0) & (valores <= 9007199254740991) & (valores % 1 == 0)
-                    df_inv_editado[campo] = valores.where(validos, df_inv_actual[campo]).astype("int64")
 
 
     # Descarga en Excel de la tabla actual de inventario y depósito.
