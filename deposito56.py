@@ -4772,7 +4772,86 @@ with col_vectores_dep:
 
 inventory_expander_label = "CONTROL DE INVENTARIO Y DEPÓSITO"
 
-with st.expander(inventory_expander_label, expanded=False):
+# Crear AgGrid solo cuando el depósito está abierto, igual que las notas.
+if "deposito_panel_abierto" not in st.session_state:
+    st.session_state.deposito_panel_abierto = False
+if st.button(
+    ("▼ " if st.session_state.deposito_panel_abierto else "▶ ") + inventory_expander_label,
+    key="toggle_deposito_panel", use_container_width=True,
+):
+    st.session_state.deposito_panel_abierto = not st.session_state.deposito_panel_abierto
+    st.session_state.inventario_editor_version += 1
+    st.rerun()
+
+data_inv = []
+# Conservar incluso ventas individuales cuyo saldo neto sea cero.
+claves_historicas_deposito = {
+    clave_categoria_inventario(categoria_para_deposito(nombre))
+    for sede in ["SANTACRUZ", "TARIJA", "CAMIONCITO"]
+    for nombre in st.session_state.tablas[sede]["Categoría"]
+}
+
+for cat in CATEGORIAS_DEPOSITO:
+    ingreso_sc = int(
+        st.session_state.inventario_ingresos_parciales["SANTACRUZ"].get(cat, 0)
+        or 0
+    )
+    ingreso_tj = int(
+        st.session_state.inventario_ingresos_parciales["TARIJA"].get(cat, 0)
+        or 0
+    )
+    ingreso_cam = int(
+        st.session_state.inventario_ingresos_parciales["CAMIONCITO"].get(cat, 0)
+        or 0
+    )
+
+    salida_sc = ventas_por_sede["SANTACRUZ"][cat]
+    salida_tj = ventas_por_sede["TARIJA"][cat]
+    salida_cam = ventas_por_sede["CAMIONCITO"][cat]
+
+    stock_sc = ingreso_sc - salida_sc
+    stock_tj = ingreso_tj - salida_tj
+    stock_cam = ingreso_cam - salida_cam
+
+    ingreso_total = ingreso_sc + ingreso_tj + ingreso_cam
+    salida_total = salida_sc + salida_tj + salida_cam
+    stock_total = stock_sc + stock_tj + stock_cam
+
+    # Ocultar solo categorías eliminadas sin movimientos ni existencias.
+    if (
+        cat in CATEGORIAS_ELIMINADAS
+        and clave_categoria_inventario(cat) not in claves_historicas_deposito
+        and not any((ingreso_sc, ingreso_tj, ingreso_cam,
+                     salida_sc, salida_tj, salida_cam,
+                     stock_sc, stock_tj, stock_cam))
+    ):
+        continue
+
+    nombre_visible = (
+        f"{cat} (ELIMINADO)" if cat in CATEGORIAS_ELIMINADAS else cat
+    )
+    data_inv.append({
+        "Producto": nombre_visible,
+        "Ing. Santa Cruz": ingreso_sc,
+        "Ing. Tarija": ingreso_tj,
+        "Ing. Camioncito": ingreso_cam,
+        "Sal. Santa Cruz": salida_sc,
+        "Sal. Tarija": salida_tj,
+        "Sal. Camioncito": salida_cam,
+        "Stock Santa Cruz": stock_sc,
+        "Stock Tarija": stock_tj,
+        "Stock Camioncito": stock_cam,
+        "Ingreso Total": ingreso_total,
+        "Salida Total": salida_total,
+        "Stock Total": stock_total,
+    })
+
+df_inv_actual = pd.DataFrame(data_inv)
+
+df_inv_editado = df_inv_actual.copy()
+cambios_inventario = []
+
+if st.session_state.deposito_panel_abierto:
     st.markdown("### Inventario parcial por ubicación")
     st.write(
         "Modifica únicamente las columnas verdes de **ingreso**. "
@@ -4789,71 +4868,6 @@ with st.expander(inventory_expander_label, expanded=False):
         """,
         unsafe_allow_html=True,
     )
-
-    data_inv = []
-    # Conservar incluso ventas individuales cuyo saldo neto sea cero.
-    claves_historicas_deposito = {
-        clave_categoria_inventario(categoria_para_deposito(nombre))
-        for sede in ["SANTACRUZ", "TARIJA", "CAMIONCITO"]
-        for nombre in st.session_state.tablas[sede]["Categoría"]
-    }
-
-    for cat in CATEGORIAS_DEPOSITO:
-        ingreso_sc = int(
-            st.session_state.inventario_ingresos_parciales["SANTACRUZ"].get(cat, 0)
-            or 0
-        )
-        ingreso_tj = int(
-            st.session_state.inventario_ingresos_parciales["TARIJA"].get(cat, 0)
-            or 0
-        )
-        ingreso_cam = int(
-            st.session_state.inventario_ingresos_parciales["CAMIONCITO"].get(cat, 0)
-            or 0
-        )
-
-        salida_sc = ventas_por_sede["SANTACRUZ"][cat]
-        salida_tj = ventas_por_sede["TARIJA"][cat]
-        salida_cam = ventas_por_sede["CAMIONCITO"][cat]
-
-        stock_sc = ingreso_sc - salida_sc
-        stock_tj = ingreso_tj - salida_tj
-        stock_cam = ingreso_cam - salida_cam
-
-        ingreso_total = ingreso_sc + ingreso_tj + ingreso_cam
-        salida_total = salida_sc + salida_tj + salida_cam
-        stock_total = stock_sc + stock_tj + stock_cam
-
-        # Ocultar solo categorías eliminadas sin movimientos ni existencias.
-        if (
-            cat in CATEGORIAS_ELIMINADAS
-            and clave_categoria_inventario(cat) not in claves_historicas_deposito
-            and not any((ingreso_sc, ingreso_tj, ingreso_cam,
-                         salida_sc, salida_tj, salida_cam,
-                         stock_sc, stock_tj, stock_cam))
-        ):
-            continue
-
-        nombre_visible = (
-            f"{cat} (ELIMINADO)" if cat in CATEGORIAS_ELIMINADAS else cat
-        )
-        data_inv.append({
-            "Producto": nombre_visible,
-            "Ing. Santa Cruz": ingreso_sc,
-            "Ing. Tarija": ingreso_tj,
-            "Ing. Camioncito": ingreso_cam,
-            "Sal. Santa Cruz": salida_sc,
-            "Sal. Tarija": salida_tj,
-            "Sal. Camioncito": salida_cam,
-            "Stock Santa Cruz": stock_sc,
-            "Stock Tarija": stock_tj,
-            "Stock Camioncito": stock_cam,
-            "Ingreso Total": ingreso_total,
-            "Salida Total": salida_total,
-            "Stock Total": stock_total,
-        })
-
-    df_inv_actual = pd.DataFrame(data_inv)
 
     with st.container(key="inventario_colores"):
         font_categoria, font_numeros, font_header = 18, 17, 14
@@ -5084,43 +5098,44 @@ with st.expander(inventory_expander_label, expanded=False):
         "para guardar y recalcular el stock."
     )
 
-    # --- PUBLICACIÓN ESPEJO PC -> MÓVIL (ÚNICA ADICIÓN) ---
-    # Se copia la tabla ya construida y mostrada por el PC. No se recalcula,
-    # no se consulta otro catálogo y no se cambian nombres ni cantidades.
-    try:
-        _snapshot_filas = [
+
+# --- PUBLICACIÓN ESPEJO PC -> MÓVIL (ÚNICA ADICIÓN) ---
+# Se copia la tabla ya construida y mostrada por el PC. No se recalcula,
+# no se consulta otro catálogo y no se cambian nombres ni cantidades.
+try:
+    _snapshot_filas = [
+        {
+            str(col): (
+                str(fila[col]) if col == "Producto"
+                else entero_seguro(fila[col])
+            )
+            for col in df_inv_editado.columns
+        }
+        for _, fila in df_inv_editado.iterrows()
+    ]
+    _snapshot_json = json.dumps(
+        _snapshot_filas, ensure_ascii=False, sort_keys=True
+    )
+    _snapshot_hash = hashlib.sha256(
+        _snapshot_json.encode("utf-8")
+    ).hexdigest()
+    if (
+        not cambios_inventario
+        and st.session_state.get("_deposito56_snapshot_hash") != _snapshot_hash
+    ):
+        obtener_supabase().table("deposito56_snapshot").upsert(
             {
-                str(col): (
-                    str(fila[col]) if col == "Producto"
-                    else entero_seguro(fila[col])
-                )
-                for col in df_inv_editado.columns
-            }
-            for _, fila in df_inv_editado.iterrows()
-        ]
-        _snapshot_json = json.dumps(
-            _snapshot_filas, ensure_ascii=False, sort_keys=True
-        )
-        _snapshot_hash = hashlib.sha256(
-            _snapshot_json.encode("utf-8")
-        ).hexdigest()
-        if (
-            not cambios_inventario
-            and st.session_state.get("_deposito56_snapshot_hash") != _snapshot_hash
-        ):
-            obtener_supabase().table("deposito56_snapshot").upsert(
-                {
-                    "id": 1,
-                    "filas": _snapshot_filas,
-                    "publicado_en": ahora_utc(),
-                },
-                on_conflict="id",
-            ).execute()
-            st.session_state["_deposito56_snapshot_hash"] = _snapshot_hash
-    except Exception as _error_snapshot:
-        # Un problema de publicación nunca debe interrumpir el depósito PC.
-        st.session_state["_deposito56_snapshot_error"] = str(_error_snapshot)
-    # --- FIN PUBLICACIÓN ESPEJO ---
+                "id": 1,
+                "filas": _snapshot_filas,
+                "publicado_en": ahora_utc(),
+            },
+            on_conflict="id",
+        ).execute()
+        st.session_state["_deposito56_snapshot_hash"] = _snapshot_hash
+except Exception as _error_snapshot:
+    # Un problema de publicación nunca debe interrumpir el depósito PC.
+    st.session_state["_deposito56_snapshot_error"] = str(_error_snapshot)
+# --- FIN PUBLICACIÓN ESPEJO ---
 
 
 
