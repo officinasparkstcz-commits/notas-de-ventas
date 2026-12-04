@@ -2649,9 +2649,53 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         domLayout="normal",
     )
 
+    opciones_notas = constructor.build()
+    titoli = {"Eliminar":"×", "Nro Nota":"Nº", "Fecha":"Fecha", "Cliente":"Cliente", "Categoría":"Producto", "Descripción":"Descripción", "Cantidad":"Cant.", "Precio Unitario (Bs.)":"P.U.", "Precio Total (Bs.)":"Total", "Saldo (Bs.)":"Saldo"}
+    for col in opciones_notas["columnDefs"]:
+        campo = col.get("field")
+        if campo not in titoli: continue
+        col.pop("maxWidth", None)
+        col.update(headerName=titoli[campo], minWidth=24, width=80, flex=0, suppressSizeToFit=True, tooltipField=campo)
+        if campo == "Cliente": col["cellClass"] = "nr-nota-cliente"
+        if campo == "Categoría": col["cellClass"] = "nr-nota-producto"
+        if campo == "Fecha": col["cellClass"] = "nr-nota-fecha"
+        if campo == "Descripción": col.update(wrapText=False, autoHeight=False, flex=1, minWidth=85)
+    medir = JsCode(r"""
+    function(p) {
+      const api=p.api, ca=p.columnApi || api;
+      const ctx=document.createElement('canvas').getContext('2d');
+      const campos=['Eliminar','Nro Nota','Fecha','Cliente','Categoría','Cantidad','Precio Unitario (Bs.)','Precio Total (Bs.)','Saldo (Bs.)'];
+      const fonts={'Cliente':'700 15px Arial','Categoría':'700 14px Arial','Fecha':'400 13px Arial'};
+      const labels={'Cantidad':'Cant.','Precio Unitario (Bs.)':'P.U.','Precio Total (Bs.)':'Total','Saldo (Bs.)':'Saldo','Cliente':'Cliente','Categoría':'Producto'};
+      const med=(v,f)=>{ctx.font=f;return Math.ceil(ctx.measureText(String(v??'')).width);};
+      const money=v=>Math.round(Number(v)||0).toLocaleString('de-DE');
+      const widths={};
+      for(const k of campos){
+        let f=fonts[k]||'600 16px Arial', m=0;
+        if(k==='Eliminar'){widths[k]=28;continue;}
+        if(k==='Nro Nota'){m=med('999',f);api.forEachNode(n=>{if(n.data)m=Math.max(m,med(n.data[k],f));});}
+        else if(k==='Fecha')m=med('2026-12-04',f);
+        else {
+          if(k==='Categoría') for(const v of CATALOGO_NOTAS) m=Math.max(m,med(v,f));
+          api.forEachNode(n=>{if(!n.data)return;let v=n.data[k];
+            if(k==='Saldo (Bs.)') {const paid=n.data['_pagado_bs'];v=paid==null||paid===''?'':Math.max(0,Number(n.data['Precio Total (Bs.)'])-Number(paid));}
+            if(k.includes('(Bs.)')&&v!=='')v=money(v);
+            m=Math.max(m,med(v,f));
+          });
+        }
+        widths[k]=Math.max(28,m+12,med(labels[k]||'', '700 12px Arial')+10);
+      }
+      
+      const sizes=Object.entries(widths).filter(([k])=>ca.getColumn(k)&&ca.getColumn(k).isVisible()).map(([key,newWidth])=>({key,newWidth}));
+      if(typeof ca.setColumnWidths==='function')ca.setColumnWidths(sizes,true);
+      else if(typeof ca.setColumnWidth==='function')sizes.forEach(x=>ca.setColumnWidth(x.key,x.newWidth,true));
+    }
+    """.replace("CATALOGO_NOTAS", json.dumps(categorias_editor_notas(df_grid), ensure_ascii=True)))
+    opciones_notas["onFirstDataRendered"] = medir
+    opciones_notas["onGridSizeChanged"] = medir
     respuesta = AgGrid(
         df_grid,
-        gridOptions=constructor.build(),
+        gridOptions=opciones_notas,
         height=altura_grid,
         theme="light",
         allow_unsafe_jscode=True,
@@ -2677,13 +2721,17 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 "color": "#ffffff !important",
                 "font-weight": "800 !important",
                 "border-right": "2px solid #102A56 !important",
-                "font-size": "14px !important",
+                "font-size": "12px !important",
                 "padding": "0 4px !important",
             },
+            **{".ag-header-cell-menu-button, .ag-header-cell-filter-button": {"position":"absolute", "right":"0", "opacity":"0", "background":"#ffffff", "z-index":"2"}, ".ag-header-cell:hover .ag-header-cell-menu-button, .ag-header-cell:hover .ag-header-cell-filter-button, .ag-header-cell:focus-within .ag-header-cell-menu-button, .ag-header-cell:focus-within .ag-header-cell-filter-button": {"opacity":"1"}, ".ag-header-cell-label": {"gap":"0", "justify-content":"center"}, ".ag-cell-wrapper, .ag-cell-value": {"min-width":"0", "max-width":"100%"}},
             ".ag-header-cell-text": {
                 "color": "#ffffff !important",
             },
             ".ag-row": {"border-bottom": "2px solid #102A56 !important"},
+            ".ag-cell.nr-nota-cliente": {"font-size": "15px !important", "font-weight": "700 !important"},
+            ".ag-cell.nr-nota-producto": {"font-size": "14px !important", "font-weight": "700 !important"},
+            ".ag-cell.nr-nota-fecha": {"font-size": "13px !important", "font-weight": "400 !important"},
             ".ag-cell.nr-nota-big": {"font-size": "18px !important", "font-weight": "700 !important"},
             ".ag-cell.nr-nota-num": {"font-size": "16px !important", "font-weight": "600 !important", "font-variant-numeric": "tabular-nums"},
             ".ag-cell.nr-nota-desc, .ag-cell.nr-nota-desc input, .ag-cell.nr-nota-desc textarea": {"font-size": "10px !important", "font-weight": "400 !important"},
@@ -2693,6 +2741,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 "font-family": "Arial, sans-serif !important",
                 "display": "flex !important",
                 "align-items": "center !important",
+                "line-height": "normal !important",
             },
             ".ag-cell-inline-editing": {
                 "background-color": "#ffffff !important",
