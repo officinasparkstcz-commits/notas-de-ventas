@@ -110,6 +110,7 @@ CATEGORIAS_BASE = list(CATEGORIAS_PRODUCTO)
 # Il PC mostra tutte le categorie nel deposito; le note propongono solo quelle attive.
 CATEGORIAS_DEPOSITO = list(CATEGORIAS_PRODUCTO)
 CATEGORIAS_ELIMINADAS = set()
+CATEGORIAS_CONFIG_ACTIVAS = []
 CATEGORIA_ALIASES = {}
 CATEGORIA_ALIAS_A_NOMBRE = {}
 
@@ -325,11 +326,8 @@ CATEGORIAS_NO_OFRECER_EN_NOTAS = {
 
 def categorias_editor_notas(dataframe=None):
     """El menú de nuevas notas contiene solo categorías activas."""
-    return [
-        categoria
-        for categoria in CATEGORIAS_PRODUCTO
-        if clave_categoria(categoria) not in CATEGORIAS_NO_OFRECER_EN_NOTAS
-    ] or [""]
+    # Solo nombres activos confirmados por Supabase.
+    return list(CATEGORIAS_CONFIG_ACTIVAS) or [""]
 
 
 def aplicar_interfaz_por_usuario():
@@ -3722,6 +3720,7 @@ div[data-testid="stDataEditor"] button {
 def cargar_catalogo_compartido_pc():
     global CATEGORIAS_PRODUCTO, CATEGORIAS_DEPOSITO
     global CATEGORIAS_ELIMINADAS, CATEGORIA_ALIASES, CATEGORIA_ALIAS_A_NOMBRE
+    global CATEGORIAS_CONFIG_ACTIVAS
 
     try:
         filas_config = cargar_tabla_completa_supabase("categorias_config")
@@ -3752,6 +3751,12 @@ def cargar_catalogo_compartido_pc():
             for alias in anteriores
             if normalizar_categoria(alias)
         ]
+
+    CATEGORIAS_CONFIG_ACTIVAS = list(dict.fromkeys(
+        normalizar_categoria(fila.get("nombre")) for fila in filas_config
+        if normalizar_categoria(fila.get("nombre"))
+        and fila.get("eliminada") is False
+    ))
 
     if not nombres_config:
         nombres_config = list(CATEGORIAS_BASE)
@@ -5078,48 +5083,22 @@ def mostrar_precios_integrados_pc():
 
         api = obtener_supabase()
 
-        # Recupera el mismo catálogo compartido que consulta la app móvil.
-        # Si esa tabla no está disponible, utiliza la lista local ya existente.
-        nombres = []
+        # El catálogo compartido es la única fuente para los precios.
+        # Comparación exacta: Manometro y manometro son categorías distintas.
         try:
-            categorias_remotas = (
-                api.table("categorias_config")
-                .select("nombre,orden")
-                .order("orden")
-                .execute()
-                .data or []
+            categorias_remotas = cargar_tabla_completa_supabase("categorias_config")
+            categorias_remotas = sorted(
+                categorias_remotas, key=lambda fila: int(fila.get("orden") or 1000)
             )
             nombres = list(dict.fromkeys(
                 str(fila.get("nombre") or "").strip()
                 for fila in categorias_remotas
                 if str(fila.get("nombre") or "").strip()
+                and fila.get("eliminada") is False
             ))
         except Exception:
-            nombres = []
-
-        if not nombres:
-            nombres = list(dict.fromkeys(
-                str(nombre).strip()
-                for nombre in CATEGORIAS_PRODUCTO
-                if str(nombre).strip()
-            ))
-
-        # Oculta únicamente estas dos categorías en la tabla de precios.
-        # No elimina ni modifica categorías, ventas o movimientos en Supabase.
-        # Reconoce también "Manómetro" con acento, conservando "manometro"
-        # en minúscula y las variantes "filtro de 12/14".
-        def clave_precio_sin_acentos(valor):
-            return "".join(
-                caracter
-                for caracter in unicodedata.normalize("NFKD", str(valor))
-                if not unicodedata.combining(caracter)
-            )
-
-        nombres = [
-            nombre for nombre in nombres
-            if nombre != "Filtro"
-            and clave_precio_sin_acentos(nombre) != "Manometro"
-        ]
+            st.error("No se pudo leer el catálogo de categorías de Supabase.")
+            return
 
         if not nombres:
             st.warning("No hay categorías disponibles para cargar los precios.")
