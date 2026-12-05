@@ -180,7 +180,7 @@ COLUMNAS_VISIBLES_NOTAS = [
 
 # _id es interno y permanece oculto en la tabla. Permite actualizar una sola
 # fila en Supabase sin borrar ni reconstruir las demás notas.
-COLUMNAS_NOTAS = ["_id", *COLUMNAS_VISIBLES_NOTAS, "_pagado_bs"]
+COLUMNAS_NOTAS = ["_id", *COLUMNAS_VISIBLES_NOTAS, "_pagado_bs", "_pagos_bs"]
 
 
 def entero_seguro(valor, predeterminado=0):
@@ -1805,6 +1805,33 @@ def generar_backup_completo_supabase():
     return salida.getvalue(), nombre_archivo, manifiesto
 
 
+def calcular_cobros_rango(tabla, desde, hasta):
+    """Suma cobros por fecha local boliviana, sin cambiar ventas historicas."""
+    from datetime import timezone, timedelta
+    from decimal import Decimal
+
+    if desde > hasta:
+        return 0.0
+    zona = timezone(timedelta(hours=-4))
+    total = Decimal("0")
+    for fila in tabla.to_dict("records"):
+        historial = fila["_pagos_bs"]
+        if historial:
+            for pago in historial:
+                fecha = datetime.fromisoformat(pago["fecha"].replace("Z", "+00:00"))
+                if fecha.tzinfo is None:
+                    raise ValueError("Fecha de pago sin zona horaria")
+                if desde <= fecha.astimezone(zona).date() <= hasta:
+                    total += Decimal(str(pago["importe_bs"]))
+        elif pd.isna(fila["_pagado_bs"]):
+            # Notas antiguas sin historial: se mantienen como pagadas en su fecha.
+            fecha_nota = pd.to_datetime(fila["Fecha"], errors="coerce")
+            if pd.notna(fecha_nota) and desde <= fecha_nota.date() <= hasta:
+                total += Decimal(str(fila["Precio Total (Bs.)"]))
+        # Las notas nuevas (pagado_bs=0) sin pagos no generan ingresos.
+    return float(total)
+
+
 def cargar_tabla(sede):
     """Carga las notas existentes sin modificar ningún dato remoto."""
     filas_remotas = []
@@ -1817,7 +1844,7 @@ def cargar_tabla(sede):
             .table("ventas")
             .select(
                 "id,nro_nota,fecha,cliente,categoria,descripcion,cantidad,"
-                "precio_unitario,precio_total,precio_dolar,pagado_bs"
+                "precio_unitario,precio_total,precio_dolar,pagado_bs,pagos_bs"
             )
             .eq("sede", sede)
             .order("id")
@@ -1855,6 +1882,7 @@ def cargar_tabla(sede):
                 "Precio en Dólar": decimal_seguro(fila.get("precio_dolar")),
                 "_pagado_bs": (None if fila.get("pagado_bs") is None
                                else decimal_seguro(fila["pagado_bs"])),
+                "_pagos_bs": fila.get("pagos_bs") or [],
             }
         )
 
@@ -1877,6 +1905,7 @@ def crear_nota(sede):
         "cantidad": 1,
         "precio_unitario": 0.0,
         "precio_dolar": 0.0,
+        "pagado_bs": 0,
         "actualizado_por": usuario_actual(),
         "updated_at": ahora_utc(),
     }
@@ -2173,7 +2202,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
     """Tabla editable solo para Toni o para la sede propietaria."""
     colores = COLORES_TABLAS[sede]
     puede_editar = puede_editar_sede(sede)
-    df_grid = dataframe.copy()
+    df_grid = dataframe.drop(columns=["_pagos_bs"], errors="ignore").copy()
 
     # La identidad visual cambia solo al añadir o eliminar filas.
     # Las modificaciones normales de las celdas conservan la misma tabla.
@@ -4016,7 +4045,7 @@ CATEGORIAS_PRODUCTO = cargar_catalogo_compartido_pc()
 # session_state mantiene la interfaz rápida; Supabase conserva y comparte
 # todos los datos entre los equipos sin recrear las tablas.
 if "tablas" not in st.session_state or any(
-    "_pagado_bs" not in df.columns for df in st.session_state.tablas.values()
+    not {"_pagado_bs", "_pagos_bs"}.issubset(df.columns) for df in st.session_state.tablas.values()
 ):
     st.session_state.tablas = {
         sede: cargar_tabla(sede)
@@ -4259,6 +4288,7 @@ def mostrar_seccion_notas(t):
                                if isinstance(f.get("_pago_solicitud"), str) and f["_pago_solicitud"].startswith("{")]
                 previos = df_actual.set_index("_id")
                 df_editado["_pagado_bs"] = df_editado["_id"].map(previos["_pagado_bs"])
+                df_editado["_pagos_bs"] = df_editado["_id"].map(previos["_pagos_bs"])
                 df_editado["Precio en Dólar"] = df_editado["_id"].map(previos["Precio en Dólar"])
                 # Conserva el ID remoto oculto y actualiza únicamente las filas
                 # realmente modificadas. Nunca se elimina ni reemplaza la tabla.
@@ -4313,6 +4343,7 @@ def mostrar_seccion_notas(t):
                 """,
                 unsafe_allow_html=True,
             )
+            st.caption("Total Bolivianos: incluye solo notas pagadas o la parte pagada de cada nota dentro del rango de fechas seleccionado.")
             f_ini = st.date_input("Desde:", value=datetime(datetime.today().year, 1, 1).date(), key=f"ini_{tid}")
             f_fin = st.date_input("Hasta:", value=datetime.today().date(), key=f"fin_{tid}")
 
@@ -4347,7 +4378,7 @@ def mostrar_seccion_notas(t):
                 cantidad_producto = df_filtro.loc[
                     clave_ventas == clave_categoria_inventario(categoria_para_deposito(producto_seleccionado)), 'Cantidad'
                 ].sum()
-                total_bs = df_filtro['Precio Total (Bs.)'].sum()
+                total_bs = calcular_cobros_rango(st.session_state.tablas[tid], f_ini, f_fin)
             else:
                 df_filtro = pd.DataFrame(columns=COLUMNAS_NOTAS)
                 cilindros = 0
