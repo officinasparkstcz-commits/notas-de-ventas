@@ -2039,11 +2039,7 @@ def guardar_inventario_cambios(cambios):
         sede = str(cambio.get("sede", "")).strip().upper()
         categoria = normalizar_categoria(cambio.get("categoria", ""))
 
-        if categoria in CATEGORIAS_ELIMINADAS:
-            raise ValueError(
-                f"La categoría {categoria} está ELIMINADA y no admite nuevos ingresos."
-            )
-        if sede not in SEDES or categoria not in CATEGORIAS_PRODUCTO:
+        if sede not in SEDES or categoria not in CATEGORIAS_DEPOSITO:
             continue
 
         aliases = list(CATEGORIA_ALIASES.get(categoria, []))
@@ -4915,7 +4911,7 @@ if st.session_state.deposito_panel_abierto:
             return Number.isSafeInteger(n) && n >= 0 ? n : p.oldValue;
         }""")
         editable_deposito = JsCode("""function(p) {
-            return !!p.data && !String(p.data.Producto || '').endsWith(' (ELIMINADO)');
+            return !!p.data;
         }""")
         defs_deposito = [{
             "field": "Producto", "headerName": "PRODUCTO", "minWidth": 190, "width": 220,
@@ -5062,7 +5058,6 @@ if st.session_state.deposito_panel_abierto:
     # un cambio, se guarda inmediatamente, se vuelve a leer la base de datos
     # y la tabla se reconstruye para actualizar los stocks.
     cambios_inventario = []
-    intentos_editar_eliminadas = []
 
     for _, fila in df_inv_editado.iterrows():
         producto_visible = str(fila.get("Producto", "")).strip()
@@ -5087,9 +5082,6 @@ if st.session_state.deposito_panel_abierto:
             )
 
             if nuevo_ingreso != ingreso_confirmado:
-                if categoria in CATEGORIAS_ELIMINADAS:
-                    intentos_editar_eliminadas.append(categoria)
-                    continue
                 cambios_inventario.append(
                     {
                         "sede": sede,
@@ -5097,13 +5089,6 @@ if st.session_state.deposito_panel_abierto:
                         "ingreso": nuevo_ingreso,
                     }
                 )
-
-    if intentos_editar_eliminadas:
-        st.warning(
-            "Las categorías ELIMINADO se conservan para consulta, pero no "
-            "admiten nuevos ingresos: "
-            + ", ".join(sorted(set(intentos_editar_eliminadas)))
-        )
 
     if cambios_inventario:
         try:
