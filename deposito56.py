@@ -1827,7 +1827,7 @@ def _eventos_credito(fila):
     return [e for e in historial if isinstance(e, dict) and e.get('tipo') in ('credito_inicial_v2', 'abono_credito_v2')]
 
 
-def preparar_saldo(fila, saldo, momento):
+def preparar_saldo(fila, saldo, momento, fecha_cobro=None):
     """PC: primer saldo positivo identifica un crédito; abonos posteriores son diferencias."""
     total = _dinero(fila['Precio Total (Bs.)'])
     saldo = _dinero(saldo)
@@ -1836,12 +1836,20 @@ def preparar_saldo(fila, saldo, momento):
     eventos = _eventos_credito(fila)
     historial = list(fila.get('_pagos_bs') or [])
     pagado = total - saldo
+    from datetime import timedelta
+    zona = timezone(timedelta(hours=-4))
+    hoy = datetime.fromisoformat(momento.replace('Z', '+00:00')).astimezone(zona).date()
+    fecha_nota = pd.Timestamp(fila['Fecha']).date()
+    fecha_real = fecha_cobro or hoy
+    if pagado > 0 and (fecha_real < fecha_nota or fecha_real > hoy):
+        raise ValueError('La fecha de cobro debe estar entre la fecha de la nota y hoy.')
+    fecha_evento = fecha_real.isoformat() + 'T00:00:00-04:00'
     if not eventos:
         if saldo == 0:
             return None
         importe = pagado
         tipo = 'credito_inicial_v2'
-        fecha = pd.Timestamp(fila['Fecha']).date().isoformat() + 'T00:00:00-04:00'
+        fecha = fecha_evento if importe else fecha_nota.isoformat() + 'T00:00:00-04:00'
     else:
         anterior = _dinero(fila.get('_pagado_bs'))
         importe = pagado - anterior
@@ -1850,7 +1858,7 @@ def preparar_saldo(fila, saldo, momento):
         if importe == 0:
             return None
         tipo = 'abono_credito_v2'
-        fecha = momento
+        fecha = fecha_evento
     historial.append({'tipo': tipo, 'fecha': fecha, 'importe_bs': float(importe),
                        'pagado_acumulado_bs': float(pagado), 'total_bs': float(total),
                        'operador': usuario_actual()})
@@ -1979,10 +1987,9 @@ def cargar_tabla(sede):
         )
 
     tabla = pd.DataFrame(datos, columns=COLUMNAS_NOTAS)
-    # Orden numerico de notas; las filas nuevas sin numero quedan al final.
-    # Conserva el orden de insercion dentro de una misma nota.
+    # Orden cronologico y numerico; las filas nuevas sin numero quedan al final.
     return (tabla.assign(_sin_numero=tabla["Nro Nota"].le(0))
-            .sort_values(["_sin_numero", "Nro Nota", "_id"])
+            .sort_values(["_sin_numero", "Fecha", "Nro Nota", "_id"])
             .drop(columns="_sin_numero").reset_index(drop=True))
 
 
@@ -4238,6 +4245,14 @@ def mostrar_seccion_notas(t):
                     f"las notas de {nombre_sede_legible(tid)}."
                 )
 
+            if puede_editar:
+                from datetime import timedelta
+                hoy_cobro = datetime.now(timezone(timedelta(hours=-4))).date()
+                fecha_cobro = st.date_input(
+                    "Fecha del cobro (solo créditos)", value=hoy_cobro,
+                    max_value=hoy_cobro, key=f"fecha_cobro_{tid}",
+                    help="Para un crédito, indica la fecha real del dinero recibido. Las ventas normales conservan la fecha de la nota. Si el saldo cubre todo el total, no se registra ningún cobro.",
+                )
             if len(st.session_state.tablas[tid]) > 0:
                 df_editado = editor_coloreado_aggrid(
                     st.session_state.tablas[tid],
@@ -4259,10 +4274,9 @@ def mostrar_seccion_notas(t):
                 df_editado["Fecha"] = pd.to_datetime(
                     df_editado["Fecha"], errors="coerce"
                 ).dt.date
-                df_editado["Fecha"] = df_editado["Fecha"].apply(
-                    lambda valor: valor
-                    if pd.notna(valor)
-                    else datetime.today().date()
+                fechas_previas = df_actual.set_index("_id")["Fecha"]
+                df_editado["Fecha"] = df_editado["Fecha"].where(
+                    df_editado["Fecha"].notna(), df_editado["_id"].map(fechas_previas)
                 )
                 # Le note storiche mantengono il nome categoria originale.
                 df_editado["Categoría"] = (
@@ -4329,7 +4343,7 @@ def mostrar_seccion_notas(t):
                             raise ValueError("Fila no reconocida.")
                         pago = json.loads(solicitud)
                         fila = previos.loc[identificador].to_dict()
-                        resultado = preparar_saldo(fila, pago['saldo'], ahora_utc())
+                        resultado = preparar_saldo(fila, pago['saldo'], ahora_utc(), fecha_cobro)
                         if resultado is not None:
                             nuevo_pagado, nuevo_historial = resultado
                             esperado = fila.get('_pagado_bs')
@@ -4344,6 +4358,8 @@ def mostrar_seccion_notas(t):
                             if respuesta.data is not True:
                                 raise ValueError('La nota cambió; vuelve a intentar.')
                         st.session_state[f"pago_aviso_{tid}"] = (True, "Pago guardado.")
+                    except ValueError as exc:
+                        st.session_state[f"pago_aviso_{tid}"] = (False, str(exc))
                     except Exception:
                         st.session_state[f"pago_aviso_{tid}"] = (False, "No se pudo confirmar el pago. Revisa el saldo actualizado antes de intentarlo otra vez.")
                     recargar_sede(tid)
