@@ -1299,6 +1299,10 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
         "Precio Unitario (Bs.)",
         "Precio Total (Bs.)",
         "Precio en Dólar",
+        "Vendido en rango (Bs.)",
+        "Pagado acumulado (Bs.)",
+        "Saldo a pagar (Bs.)",
+        "Cobrado en rango (Bs.)",
     ]
     df_excel = df_excel.reindex(columns=columnas)
     df_excel.insert(0, "Sede", nombre_sede_legible(sede))
@@ -1373,7 +1377,8 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
 
         fila_encabezado = 3
         fila_final = fila_encabezado + len(df_excel)
-        hoja.add_table(
+        if len(df_excel):
+            hoja.add_table(
             fila_encabezado,
             0,
             fila_final,
@@ -1387,6 +1392,16 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
                 ],
             },
         )
+
+        if df_excel.empty:
+            for indice, columna in enumerate(df_excel.columns):
+                hoja.write(fila_encabezado, indice, columna, formato_rango)
+        fila_total = fila_final + 2
+        hoja.write(fila_total, 0, "TOTAL DEL RANGO", formato_rango)
+        for campo in ("Vendido en rango (Bs.)", "Cobrado en rango (Bs.)"):
+            valor = float(sum((_dinero(v) for v in df_excel[campo]), _dinero(0)))
+            hoja.write_number(fila_total, df_excel.columns.get_loc(campo), valor, formato_bs)
+        hoja.write(fila_total+1, 0, "Pagado acumulado y saldo: situación actual; cobrado: solo en el rango.")
 
         anchos = {
             "Sede": 15,
@@ -1406,14 +1421,14 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
                 formato = formato_fecha
             elif columna == "Cantidad" or columna == "Nro Nota":
                 formato = formato_numero
-            elif columna in {"Precio Unitario (Bs.)", "Precio Total (Bs.)"}:
+            elif columna.endswith("(Bs.)"):
                 formato = formato_bs
             elif columna == "Precio en Dólar":
                 formato = formato_usd
             hoja.set_column(
                 indice,
                 indice,
-                anchos.get(columna, 15),
+                anchos.get(columna, 24),
                 formato,
             )
 
@@ -1805,31 +1820,113 @@ def generar_backup_completo_supabase():
     return salida.getvalue(), nombre_archivo, manifiesto
 
 
-def calcular_cobros_rango(tabla, desde, hasta):
-    """Suma cobros por fecha local boliviana, sin cambiar ventas historicas."""
-    from datetime import timezone, timedelta
-    from decimal import Decimal
+def _dinero(v):
+    from decimal import Decimal, ROUND_HALF_UP
+    return Decimal(str(decimal_seguro(v))).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
-    if desde > hasta:
-        return 0.0
+
+def _eventos_credito(fila):
+    historial = fila.get('_pagos_bs')
+    if not isinstance(historial, list):
+        return []
+    return [e for e in historial if isinstance(e, dict) and e.get('tipo') in ('credito_inicial_v2', 'abono_credito_v2')]
+
+
+def preparar_saldo(fila, saldo, momento):
+    """PC: primer saldo positivo identifica un crédito; abonos posteriores son diferencias."""
+    total = _dinero(fila['Precio Total (Bs.)'])
+    saldo = _dinero(saldo)
+    if saldo < 0 or saldo > total:
+        raise ValueError('Saldo fuera del total de la nota.')
+    eventos = _eventos_credito(fila)
+    historial = list(fila.get('_pagos_bs') or [])
+    pagado = total - saldo
+    if not eventos:
+        if saldo == 0:
+            return None
+        importe = pagado
+        tipo = 'credito_inicial_v2'
+        fecha = pd.Timestamp(fila['Fecha']).date().isoformat() + 'T00:00:00-04:00'
+    else:
+        anterior = _dinero(fila.get('_pagado_bs'))
+        importe = pagado - anterior
+        if importe < 0:
+            raise ValueError('No se puede aumentar un saldo de crédito ya registrado.')
+        if importe == 0:
+            return None
+        tipo = 'abono_credito_v2'
+        fecha = momento
+    historial.append({'tipo': tipo, 'fecha': fecha, 'importe_bs': float(importe),
+                       'pagado_acumulado_bs': float(pagado), 'total_bs': float(total),
+                       'operador': usuario_actual()})
+    return float(pagado), historial
+
+
+def detalle_cobros_rango(tabla, desde, hasta):
+    """Único cálculo financiero, ejecutado exclusivamente en PC."""
+    from datetime import timedelta
     zona = timezone(timedelta(hours=-4))
-    total = Decimal("0")
-    for fila in tabla.to_dict("records"):
-        historial = fila["_pagos_bs"]
-        if historial:
-            for pago in historial:
-                fecha = datetime.fromisoformat(pago["fecha"].replace("Z", "+00:00"))
-                if fecha.tzinfo is None:
-                    raise ValueError("Fecha de pago sin zona horaria")
-                if desde <= fecha.astimezone(zona).date() <= hasta:
-                    total += Decimal(str(pago["importe_bs"]))
-        elif pd.isna(fila["_pagado_bs"]):
-            # Notas antiguas sin historial: se mantienen como pagadas en su fecha.
-            fecha_nota = pd.to_datetime(fila["Fecha"], errors="coerce")
-            if pd.notna(fecha_nota) and desde <= fecha_nota.date() <= hasta:
-                total += Decimal(str(fila["Precio Total (Bs.)"]))
-        # Las notas nuevas (pagado_bs=0) sin pagos no generan ingresos.
-    return float(total)
+    registros = []
+    for fila in tabla.to_dict('records'):
+        fecha_nota = pd.Timestamp(fila['Fecha']).date()
+        total = _dinero(fila['Precio Total (Bs.)'])
+        eventos = _eventos_credito(fila)
+        vendido = total if desde <= fecha_nota <= hasta else _dinero(0)
+        pagado = _dinero(fila.get('_pagado_bs')) if eventos else total
+        cobrado = _dinero(0)
+        if eventos:
+            for evento in eventos:
+                fecha = datetime.fromisoformat(evento['fecha'].replace('Z', '+00:00')).astimezone(zona).date()
+                if desde <= fecha <= hasta:
+                    cobrado += _dinero(evento['importe_bs'])
+        elif desde <= fecha_nota <= hasta:
+            cobrado = total
+        if not (desde <= fecha_nota <= hasta) and not cobrado:
+            continue
+        fila['Vendido en rango (Bs.)'] = float(vendido)
+        fila['Pagado acumulado (Bs.)'] = float(pagado)
+        fila['Saldo a pagar (Bs.)'] = float(total-pagado)
+        fila['Cobrado en rango (Bs.)'] = float(cobrado)
+        registros.append(fila)
+    cols = list(tabla.columns) + ['Vendido en rango (Bs.)','Pagado acumulado (Bs.)','Saldo a pagar (Bs.)','Cobrado en rango (Bs.)']
+    return pd.DataFrame(registros, columns=cols)
+
+
+def calcular_cobros_rango(tabla, desde, hasta):
+    return float(sum((_dinero(v) for v in detalle_cobros_rango(tabla, desde, hasta)['Cobrado en rango (Bs.)']), _dinero(0)))
+
+
+def periodos_movil(sede, hoy):
+    from datetime import timedelta
+    lunes = hoy - timedelta(days=hoy.weekday())
+    inicio = hoy.replace(day=16 if sede == 'SANTACRUZ' else 13)
+    if hoy < inicio:
+        inicio = (inicio.replace(day=1)-timedelta(days=1)).replace(day=inicio.day)
+    anterior = (inicio.replace(day=1)-timedelta(days=1)).replace(day=inicio.day)
+    return [(lunes, min(lunes+timedelta(days=5), hoy)), (inicio, hoy),
+            (lunes-timedelta(days=7), lunes-timedelta(days=2)), (anterior, inicio-timedelta(days=1))]
+
+
+def publicar_cobros_movil():
+    import base64
+    from datetime import timedelta
+    hoy = datetime.now(timezone(timedelta(hours=-4))).date()
+    filas = []
+    for sede in ('SANTACRUZ','TARIJA'):
+        tabla = cargar_tabla(sede)
+        for i, (desde, hasta) in enumerate(periodos_movil(sede, hoy)):
+            detalle = detalle_cobros_rango(tabla, desde, hasta)
+            total = float(sum((_dinero(v) for v in detalle['Cobrado en rango (Bs.)']), _dinero(0)))
+            excel = base64.b64encode(generar_excel_rango(detalle, sede, desde, hasta)).decode('ascii') if i >= 2 else None
+            filas.append({'sede': sede, 'desde': desde.isoformat(), 'hasta': hasta.isoformat(),
+                          'total': total, 'excel_b64': excel, 'publicado_en': ahora_utc()})
+    # Una sola publicación atómica. Supabase almacena; no calcula importes.
+    unicas = {}
+    for fila in filas:
+        clave = (fila['sede'], fila['desde'], fila['hasta'])
+        if clave not in unicas or fila['excel_b64'] is not None:
+            unicas[clave] = fila
+    obtener_supabase().table('deposito56_cobros_snapshot').upsert(list(unicas.values()), on_conflict='sede,desde,hasta').execute()
 
 
 def cargar_tabla(sede):
@@ -1905,7 +2002,7 @@ def crear_nota(sede):
         "cantidad": 1,
         "precio_unitario": 0.0,
         "precio_dolar": 0.0,
-        "pagado_bs": 0,
+        "pagado_bs": None,
         "actualizado_por": usuario_actual(),
         "updated_at": ahora_utc(),
     }
@@ -1967,6 +2064,14 @@ def guardar_cambios_notas(sede, anterior, editado):
         antes = payload_nota(sede, anteriores[identificador])
         despues = payload_nota(sede, fila)
         if antes == despues:
+            continue
+
+        if _eventos_credito(anteriores[identificador]) and (
+            antes['cantidad'] != despues['cantidad'] or antes['precio_unitario'] != despues['precio_unitario']
+            or antes['fecha'] != despues['fecha']
+        ):
+            st.session_state[f"pago_aviso_{sede}"] = (False, "No cambies fecha, cantidad o precio de una fila con crédito registrado; revisa primero el historial.")
+            cantidad_cambios += 1  # fuerza recarga sin persistir cambios incompatibles
             continue
 
         # La columna dolar ya no se edita en las tablas PC.
@@ -2199,6 +2304,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
     colores = COLORES_TABLAS[sede]
     puede_editar = puede_editar_sede(sede)
     df_grid = dataframe.drop(columns=["_pagos_bs"], errors="ignore").copy()
+    df_grid["_pagado_bs"] = [f.get("_pagado_bs") if _eventos_credito(f) else None for f in dataframe.to_dict("records")]
 
     # La identidad visual cambia solo al añadir o eliminar filas.
     # Las modificaciones normales de las celdas conservan la misma tabla.
@@ -2470,109 +2576,26 @@ def editor_coloreado_aggrid(dataframe, sede, key):
     for campo in ("Precio en Dólar", "_pagado_bs", "_pago_solicitud"):
         constructor.configure_column(campo, hide=True, editable=False,
                                      suppressColumnsToolPanel=True)
-    editor_pago = JsCode("""
-        class EditorPago {
-            init(params) {
-                this.params = params;
-                this.confirmado = false;
-                this.total = Math.round(Math.max(0, Number(params.data['Cantidad']) || 0) *
-                    Math.max(0, Number(params.data['Precio Unitario (Bs.)']) || 0) * 100) / 100;
-                const p = params.data['_pagado_bs'];
-                this.conocido = p !== null && p !== undefined && p !== '' && Number.isFinite(Number(p));
-                this.pagado = this.conocido ? Number(p) : 0;
-                this.restante = Math.max(0, Math.round((this.total - this.pagado) * 100) / 100);
-                const themes = {
-                    SANTACRUZ: ['Santa Cruz','#321b40','#f04fa4','#49264f','#fff0fb','#eeb4dd','#ad287b','#ffe1a5'],
-                    TARIJA: ['Tarija','#fff8ec','#397b20','#f5ebdd','#20471b','#75a443','#ff8a13','#21571c'],
-                    CAMIONCITO: ['Camioncito','#ffffff','#008f9e','#e8f4f8','#183552','#48bfc9','#347bd4','#075969']
-                };
-                const sede = SEDE_ESTILO_PAGO;
-                const [city,bg,accent,panel,ink,edge,primary,balance] = themes[sede] || themes.CAMIONCITO;
-                const dark = sede === 'SANTACRUZ', tar = sede === 'TARIJA';
-                const el = (tag,text,css,parent) => { const e=document.createElement(tag); e.textContent=text; e.style.cssText=css; parent.appendChild(e); return e; };
-                const icon = (parent,type,color,size) => {
-                    const shapes={wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 8l13-5 3 3M15 12h6v5h-6z"/>',coins:'<ellipse cx="9" cy="5" rx="6" ry="3"/><path d="M3 5v10c0 4 12 4 12 0V5M3 10c0 4 12 4 12 0M15 8c7-1 8 3 6 5v6c-1 3-7 3-9 1"/>',card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h4"/>',receipt:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8"/>'};
-                    const e=el('span','','display:inline-flex;flex:none;width:'+size+'px;height:'+size+'px;color:'+color,parent);
-                    e.innerHTML='<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+shapes[type]+'</svg>';
-                    return e;
-                };
-                const art = (parent,kind) => {
-                    const drawings={tar:'<path d="M0 65Q38 19 75 53T140 38V88H0Z" fill="#9cc852"/><path d="M0 82Q60 38 140 65V90H0Z" fill="#508e27"/><g fill="#ffe4a5" stroke="#c66c2c" stroke-width="1"><path d="M58 70V40l17-10 17 10v30Z"/><path d="M79 64V21h19v43Z"/><path d="M75 21l14-15 14 15Z" fill="#ed8b40"/><path d="M85 29h7v13h-7zM65 48h8v14h-8z" fill="#a96032"/><path d="M89 6V0M85 3h8"/></g><g fill="#8d399c" stroke="#64266f" stroke-width=".6"><circle cx="113" cy="64" r="6"/><circle cx="125" cy="64" r="6"/><circle cx="119" cy="74" r="6"/><circle cx="113" cy="83" r="5"/><circle cx="125" cy="82" r="5"/></g><path d="M118 60q-15-20-24-6q7 10 24 6m0 0q17-22 22-9q-5 13-22 9" fill="#367f2d"/>',sc:'<g fill="none" stroke="#f49bcf" stroke-width="1.5"><path d="M14 71V41h20V22h7V12h5v10h7v19h12V22h7V12h5v10h7v19h15v30M35 22q9-17 18 0M66 22q9-17 18 0M44 12V5m-4 3h8M74 12V5m-4 3h8M46 71V52h21v19M26 71V52h8v19M79 71V52h8v19M104 71q9-25 3-46m0 0q-18-19-26-4m26 4q-1-27 14-23m-14 23q23-20 31-4m-31 4q19 1 25 17"/></g><g fill="#d84393" fill-opacity=".7" stroke="#ff9bd3" stroke-width=".7"><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(0 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(72 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(144 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(216 118 56)"/><ellipse cx="118" cy="56" rx="7" ry="15" transform="rotate(288 118 56)"/><circle cx="118" cy="56" r="4" fill="#ffd5a0"/></g>',cam:'<g transform="rotate(-12 72 42)"><rect x="30" y="20" width="75" height="48" rx="9" fill="#075777" stroke="#8de2e4"/><rect x="37" y="25" width="61" height="10" rx="2" fill="#d6f8ff"/><rect x="79" y="42" width="25" height="16" rx="4" fill="#139caf"/><circle cx="88" cy="50" r="3" fill="white"/></g><g fill="#ffcf56" stroke="#d89521"><ellipse cx="109" cy="73" rx="14" ry="6"/><path d="M95 59v14q14 10 28 0V59Z"/><ellipse cx="109" cy="59" rx="14" ry="6"/><ellipse cx="128" cy="80" rx="11" ry="5"/><path d="M117 72v8q11 8 22 0v-8Z"/><ellipse cx="128" cy="72" rx="11" ry="5"/></g>'};
-                    const a=el('div','','position:absolute;right:0;bottom:0;width:104px;height:67px;pointer-events:none;opacity:.95',parent);
-                    a.innerHTML='<svg viewBox="0 0 140 90" width="100%" height="100%">'+drawings[kind]+'</svg>';
-                };
-                this.eGui = document.createElement('div');
-                this.eGui.style.cssText='width:330px;height:390px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;background:'+(dark?'linear-gradient(145deg,#2a1936,#48204f)':bg)+';color:'+ink+';border:1px solid '+edge+';border-radius:15px;box-shadow:0 10px 28px #0005;font:13px Arial,sans-serif;overflow:hidden';
-                const header=el('div','','position:relative;overflow:hidden;flex:none;height:76px;box-sizing:border-box;padding:9px 10px;border-radius:11px;background:'+(dark?'linear-gradient(135deg,#ae277b,#3a2049 48%,#54244f)':tar?'linear-gradient(130deg,#ffce51,#ff8414 45%,#478d24 80%)':'linear-gradient(125deg,#2868bc,#4c94e6 55%,#1cb0b9)')+';color:white',this.eGui);
-                art(header,dark?'sc':tar?'tar':'cam');
-                const name=el('div',city,'position:relative;font:'+ (dark?'italic bold 17px Georgia':'bold 13px Arial')+';color:'+(dark?'#ffd3e7':'#fff')+';margin-bottom:6px',header);
-                const hrow=el('div','','position:relative;display:flex;align-items:center;gap:7px',header); icon(hrow,'card','#ffffff',25); el('strong','Registrar pago','font-size:19px',hrow);
-                const cancel=()=>{this.confirmado=false;params.stopEditing(true);};
-                const close=el('button','×','position:absolute;right:5px;top:3px;background:transparent;border:0;color:white;font-size:22px;line-height:24px;cursor:pointer',header); close.type='button';close.setAttribute('aria-label','Cancelar');close.addEventListener('click',cancel);
-                this.status=el('div','','align-self:center;background:'+(dark?'#174955':tar?'#ffe8ac':'#d2f5ef')+';color:'+(dark?'#a1faff':tar?'#305b19':'#07656d')+';border-radius:20px;padding:4px 12px;font-weight:700;font-size:12px',this.eGui);
-                const line=(label,value,type,col)=>{const row=el('div','','display:flex;align-items:center;gap:8px;background:'+panel+';border-radius:8px;padding:8px 9px;min-height:30px;box-sizing:border-box',this.eGui);icon(row,type,col,19);el('span',label,'flex:1;font-size:13px',row);el('strong',value,'font-size:15px;white-space:nowrap',row);};
-                line('Total Bs.',this.total.toFixed(2),'receipt',dark?'#fce5fb':primary);
-                line('Pagado hasta ahora',this.conocido?this.pagado.toFixed(2):'sin registro','coins',dark?'#ffce72':tar?'#e98a14':primary);
-                const label=el('label','','display:flex;align-items:center;gap:7px;background:'+panel+';padding:7px;border-radius:8px',this.eGui);icon(label,'card',dark?'#fba2d4':accent,20);el('span','Importe pagado','flex:1;font-weight:700;font-size:13px',label);
-                this.input=document.createElement('input'); this.input.type='number';this.input.min='0';this.input.step='0.01';this.input.max=String(this.restante);this.input.placeholder='0.00';this.input.setAttribute('aria-label','Importe pagado en Bs.');
-                this.input.style.cssText='width:114px;min-width:0;box-sizing:border-box;padding:8px 6px;background:'+(dark?'#45264f':'#fff')+';color:'+ink+';border:2px solid '+accent+';border-radius:8px;font:700 16px Arial;outline:none;box-shadow:0 0 8px '+(dark?'#ee53a866':'#0000');label.appendChild(this.input);
-                const summary=el('div','','position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:12px;flex:1;min-height:65px;box-sizing:border-box;background:'+(dark?'linear-gradient(145deg,#8b255f,#541e50 70%,#e34096)':tar?'linear-gradient(135deg,#dce9b4,#fff1c9 70%,#9bc34e)':'linear-gradient(135deg,#d4f8f6,#b9e6ef 75%,#72d1d3)')+';border:1px solid '+edge+';color:'+balance,this.eGui);
-                const coin=el('div','','display:flex;align-items:center;justify-content:center;flex:none;width:39px;height:39px;border-radius:50%;background:'+(dark?'#a83d78':tar?'#ef8a18':'#91e3df'),summary);icon(coin,'wallet',dark?'#ffe0a1':tar?'#fff':'#086c79',26);
-                const sums=el('div','','position:relative;flex:1;min-width:0',summary);el('div','Saldo pendiente','font-weight:700;font-size:13px;margin-bottom:3px',sums);this.preview=el('div','','font-weight:800;font-size:23px;line-height:1.1;white-space:nowrap',sums);
-                const actions=el('div','','display:flex;gap:8px;margin-top:auto',this.eGui);
-                const cancelBtn=el('button','Cancelar','flex:0.8;padding:9px 5px;border-radius:8px;border:1px solid '+edge+';background:'+(dark?'#49264f':'#f3eee6')+';color:'+ink+';font:700 13px Arial;cursor:pointer',actions);cancelBtn.type='button';cancelBtn.addEventListener('click',cancel);
-                this.button=el('button','✓ Guardar pago','flex:1.3;padding:9px 4px;border:1px solid '+edge+';border-radius:8px;background:'+(dark?'linear-gradient(#ff9ccc,#e64293)':tar?'linear-gradient(#8cc638,#398719)':'linear-gradient(#13bac0,#008c98)')+';color:'+(dark?'#34102d':'white')+';font:700 13px Arial;cursor:pointer;box-shadow:0 2px 4px #0003',actions);this.button.type='button';
-                const update = () => {
-                    const n = Number(this.input.value);
-                    const ok = this.input.value.trim() !== '' && Number.isFinite(n) && n >= 0 &&
-                        n <= this.restante && Math.abs(n * 100 - Math.round(n * 100)) < 0.00001 &&
-                        (n > 0 || !this.conocido) && this.total > 0;
-                    this.button.disabled = !ok;
-                    this.button.style.opacity = ok ? '1' : '0.5';
-                    const visualSaldo = Math.max(0, this.restante - (Number.isFinite(n) ? n : 0));
-                    this.preview.textContent = visualSaldo.toFixed(2) + ' Bs.';
-                    this.status.textContent = this.total <= 0 ? 'Sin precio' : visualSaldo === 0 ? 'Pagado' : (this.pagado + (Number.isFinite(n) ? n : 0) > 0 ? 'Pago parcial' : 'Pendiente');
-                };
-                const save = () => {
-                    update(); if (this.button.disabled) return;
-                    this.confirmado = true;
-                    this.solicitud = JSON.stringify({importe:Number(this.input.value),
-                        esperado:this.conocido ? this.pagado : null, total:this.total,
-                        token: (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)});
-                    params.stopEditing();
-                };
-                this.input.addEventListener('input', update);
-                this.input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); save(); }
-                    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); params.stopEditing(true); }
-                    else { e.stopPropagation(); }
-                });
-                this.button.addEventListener('click', save);
-                update();
-            }
-            getGui() { return this.eGui; }
-            afterGuiAttached() { this.input.focus(); }
-            isPopup() { return true; }
-            isCancelAfterEnd() { return !this.confirmado; }
-            getValue() { return this.solicitud || ''; }
-        }
-    """.replace("SEDE_ESTILO_PAGO", json.dumps(sede)))
     constructor.configure_column(
         "Saldo (Bs.)", header_name="Saldo Bs.", minWidth=76, flex=0.82,
-        type=["numericColumn"], cellDataType=False, singleClickEdit=False, cellEditorPopup=True,
-        editable=puede_editar, cellEditor=editor_pago,
+        type=["numericColumn"], cellDataType=False, singleClickEdit=False,
+        editable=puede_editar, cellEditor="agTextCellEditor",
         valueGetter=JsCode("""function(params) {
             const p = params.data['_pagado_bs'];
-            if (p === null || p === undefined || p === '' || !Number.isFinite(Number(p))) return null;
+            if (p == null || p === '' || !Number.isFinite(Number(p))) return null;
             const total = Math.round(Math.max(0, Number(params.data['Cantidad']) || 0) * Math.max(0, Number(params.data['Precio Unitario (Bs.)']) || 0) * 100) / 100;
-            return Math.max(0, Math.round((total - Number(p)) * 100) / 100);
+            const saldo = Math.max(0, Math.round((total - Number(p)) * 100) / 100);
+            return saldo > 0 ? saldo : null;
         }"""),
         valueSetter=JsCode("""function(params) {
-            if (typeof params.newValue !== 'string' || !params.newValue.startsWith('{')) return false;
-            params.data['_pago_solicitud'] = params.newValue;
+            const raw = String(params.newValue == null ? '' : params.newValue).trim().replace(',', '.');
+            const saldo = raw === '' ? 0 : Number(raw);
+            if (!Number.isFinite(saldo) || saldo < 0) return false;
+            if (saldo === Number(params.oldValue || 0)) return false;
+            params.data['_pago_solicitud'] = JSON.stringify({saldo: saldo});
             return true;
         }"""),
-        valueFormatter=JsCode("function(params) { return params.value == null ? '' : Math.round(Number(params.value)).toLocaleString('de-DE'); }"),
+        valueFormatter=JsCode("function(params) { return params.value == null ? '' : Number(params.value).toLocaleString('de-DE', {maximumFractionDigits:2}); }"),
     )
 
     estilo_fila = JsCode(
@@ -4305,24 +4328,27 @@ def mostrar_seccion_notas(t):
                         if identificador not in previos.index:
                             raise ValueError("Fila no reconocida.")
                         pago = json.loads(solicitud)
-                        obtener_supabase().rpc("registrar_pago_bs_pc", {
-                            "p_id": identificador, "p_sede": tid,
-                            "p_importe": pago["importe"], "p_esperado": pago["esperado"],
-                            "p_total": pago["total"], "p_token": pago["token"],
-                            "p_operador": usuario_actual(),
-                        }).execute()
+                        fila = previos.loc[identificador].to_dict()
+                        resultado = preparar_saldo(fila, pago['saldo'], ahora_utc())
+                        if resultado is not None:
+                            nuevo_pagado, nuevo_historial = resultado
+                            esperado = fila.get('_pagado_bs')
+                            respuesta = obtener_supabase().rpc('nr_guardar_saldo_pc_v2', {
+                                'p_id': identificador, 'p_sede': tid,
+                                'p_total': float(_dinero(fila['Precio Total (Bs.)'])),
+                                'p_pagado_anterior': None if pd.isna(esperado) else float(esperado),
+                                'p_historial_anterior': fila.get('_pagos_bs') or [],
+                                'p_pagado': nuevo_pagado, 'p_historial': nuevo_historial,
+                                'p_operador': usuario_actual(),
+                            }).execute()
+                            if respuesta.data is not True:
+                                raise ValueError('La nota cambió; vuelve a intentar.')
                         st.session_state[f"pago_aviso_{tid}"] = (True, "Pago guardado.")
                     except Exception:
                         st.session_state[f"pago_aviso_{tid}"] = (False, "No se pudo confirmar el pago. Revisa el saldo actualizado antes de intentarlo otra vez.")
                     recargar_sede(tid)
                     st.session_state[f"pago_revision_{tid}"] = st.session_state.get(f"pago_revision_{tid}", 0) + 1
-                    if _fragment_decorator is not None and hasattr(st, "fragment"):
-                        try:
-                            st.rerun(scope="fragment")
-                        except st.errors.StreamlitAPIException:
-                            st.rerun()
-                    else:
-                        st.rerun()
+                    st.rerun()
                 if cantidad_cambios:
                     recargar_sede(tid)
                     st.rerun()
@@ -4339,7 +4365,7 @@ def mostrar_seccion_notas(t):
                 """,
                 unsafe_allow_html=True,
             )
-            st.caption("Total Bolivianos: incluye solo notas pagadas o la parte pagada de cada nota dentro del rango de fechas seleccionado.")
+            st.caption("Total Pagado: ventas normales por fecha de nota; créditos por pago inicial y abonos del período.")
             f_ini = st.date_input("Desde:", value=datetime(datetime.today().year, 1, 1).date(), key=f"ini_{tid}")
             f_fin = st.date_input("Hasta:", value=datetime.today().date(), key=f"fin_{tid}")
 
@@ -4355,8 +4381,9 @@ def mostrar_seccion_notas(t):
                 key=f"producto_rango_{tid}"
             )
 
-            if len(st.session_state.tablas[tid]) > 0:
-                df_filtro = st.session_state.tablas[tid].copy()
+            tabla_rango_oficial = cargar_tabla(tid)
+            if len(tabla_rango_oficial) > 0:
+                df_filtro = tabla_rango_oficial.copy()
                 df_filtro['Fecha'] = pd.to_datetime(
                     df_filtro['Fecha'], errors='coerce'
                 ).dt.date
@@ -4374,7 +4401,7 @@ def mostrar_seccion_notas(t):
                 cantidad_producto = df_filtro.loc[
                     clave_ventas == clave_categoria_inventario(categoria_para_deposito(producto_seleccionado)), 'Cantidad'
                 ].sum()
-                total_bs = calcular_cobros_rango(st.session_state.tablas[tid], f_ini, f_fin)
+                total_bs = calcular_cobros_rango(tabla_rango_oficial, f_ini, f_fin)
             else:
                 df_filtro = pd.DataFrame(columns=COLUMNAS_NOTAS)
                 cilindros = 0
@@ -4385,7 +4412,7 @@ def mostrar_seccion_notas(t):
                 st.metric(label="CANT. VENDIDA", value=int(cantidad_producto))
 
             st.metric(label="CILINDROS VENDIDOS", value=int(cilindros))
-            st.metric(label="TOTAL BOLIVIANOS", value=f"{total_bs:,.2f} Bs.")
+            st.metric(label="TOTAL PAGADO (Bs.)", value=f"{total_bs:,.2f} Bs.")
 
             st.markdown("#### Descargas")
 
@@ -4434,10 +4461,11 @@ def mostrar_seccion_notas(t):
                     "Añade un número de nota mayor que cero para descargar el PDF."
                 )
 
-            if not df_filtro.empty:
+            detalle_excel = detalle_cobros_rango(tabla_rango_oficial, f_ini, f_fin)
+            if not detalle_excel.empty:
                 try:
                     excel_rango = generar_excel_rango(
-                        df_filtro,
+                        detalle_excel,
                         tid,
                         f_ini,
                         f_fin,
@@ -4470,6 +4498,11 @@ def mostrar_seccion_notas(t):
 
 for configuracion_tabla in config_tablas:
     mostrar_seccion_notas(configuracion_tabla)
+
+try:
+    publicar_cobros_movil()
+except Exception as exc:
+    st.warning("No se pudo publicar el resumen de cobros al Visitante. " + str(exc))
 
 # =========================================================
 # RESUMEN GENERAL: TOT VENDIDO, TOT PRODOTTI Y EXCEL CONJUNTO
