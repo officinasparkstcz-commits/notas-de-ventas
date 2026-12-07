@@ -1978,7 +1978,12 @@ def cargar_tabla(sede):
             }
         )
 
-    return pd.DataFrame(datos, columns=COLUMNAS_NOTAS)
+    tabla = pd.DataFrame(datos, columns=COLUMNAS_NOTAS)
+    # Orden numerico de notas; las filas nuevas sin numero quedan al final.
+    # Conserva el orden de insercion dentro de una misma nota.
+    return (tabla.assign(_sin_numero=tabla["Nro Nota"].le(0))
+            .sort_values(["_sin_numero", "Nro Nota", "_id"])
+            .drop(columns="_sin_numero").reset_index(drop=True))
 
 
 def crear_nota(sede):
