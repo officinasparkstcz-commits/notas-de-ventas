@@ -1289,6 +1289,10 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
     if "Eliminar" in df_excel.columns:
         df_excel = df_excel.drop(columns=["Eliminar"])
 
+    # Para cobros de notas anteriores no se vuelve a contabilizar la venta.
+    df_excel["Precio Total (Bs.)"] = df_excel["Vendido en rango (Bs.)"]
+    df_excel["Cobrado (Bs.)"] = df_excel["Cobrado en rango (Bs.)"]
+
     columnas = [
         "Nro Nota",
         "Fecha",
@@ -1298,14 +1302,9 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
         "Cantidad",
         "Precio Unitario (Bs.)",
         "Precio Total (Bs.)",
-        "Precio en Dólar",
-        "Vendido en rango (Bs.)",
-        "Pagado acumulado (Bs.)",
-        "Saldo a pagar (Bs.)",
-        "Cobrado en rango (Bs.)",
+        "Cobrado (Bs.)",
     ]
     df_excel = df_excel.reindex(columns=columnas)
-    df_excel.insert(0, "Sede", nombre_sede_legible(sede))
     df_excel["Fecha"] = pd.to_datetime(df_excel["Fecha"], errors="coerce")
 
     salida = BytesIO()
@@ -1349,7 +1348,6 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
         formato_fecha = libro.add_format({"num_format": "dd/mm/yyyy"})
         formato_numero = libro.add_format({"num_format": "#,##0"})
         formato_bs = libro.add_format({"num_format": '#,##0.00 "Bs."'})
-        formato_usd = libro.add_format({"num_format": '$ #,##0.00'})
 
         ultima_columna = len(df_excel.columns) - 1
         hoja.merge_range(
@@ -1398,13 +1396,12 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
                 hoja.write(fila_encabezado, indice, columna, formato_rango)
         fila_total = fila_final + 2
         hoja.write(fila_total, 0, "TOTAL DEL RANGO", formato_rango)
-        for campo in ("Vendido en rango (Bs.)", "Cobrado en rango (Bs.)"):
+        for campo in ("Precio Total (Bs.)", "Cobrado (Bs.)"):
             valor = float(sum((_dinero(v) for v in df_excel[campo]), _dinero(0)))
             hoja.write_number(fila_total, df_excel.columns.get_loc(campo), valor, formato_bs)
-        hoja.write(fila_total+1, 0, "Pagado acumulado y saldo: situación actual; cobrado: solo en el rango.")
+        hoja.write(fila_total+1, 0, "Los cobros de notas anteriores figuran con Precio Total cero para no repetir la venta.")
 
         anchos = {
-            "Sede": 15,
             "Nro Nota": 11,
             "Fecha": 13,
             "Cliente": 28,
@@ -1413,7 +1410,7 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
             "Cantidad": 11,
             "Precio Unitario (Bs.)": 21,
             "Precio Total (Bs.)": 19,
-            "Precio en Dólar": 18,
+            "Cobrado (Bs.)": 19,
         }
         for indice, columna in enumerate(df_excel.columns):
             formato = None
@@ -1423,8 +1420,6 @@ def generar_excel_rango(dataframe_rango, sede, fecha_inicio, fecha_fin):
                 formato = formato_numero
             elif columna.endswith("(Bs.)"):
                 formato = formato_bs
-            elif columna == "Precio en Dólar":
-                formato = formato_usd
             hoja.set_column(
                 indice,
                 indice,
