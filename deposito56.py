@@ -35,6 +35,7 @@ Modifiche:
 from datetime import datetime, timezone
 from io import BytesIO
 import html
+import base64
 import hashlib
 import hmac
 import json
@@ -3957,6 +3958,65 @@ div[data-testid="stDataEditor"] button {
     unsafe_allow_html=True,
 )
 
+
+# =========================================================
+# TEMA GRAFICO NUEVOS RUMBOS — APPROVATO V8
+# Solo sfondo e personaggi decorativi. Nessuna regola di larghezza,
+# altezza, font, colori o colonne viene applicata alle tabelle originali.
+# =========================================================
+_NR_ASSET_DIR = Path(__file__).resolve().parent / "assets_nr"
+_NR_BACKGROUND_FILE = _NR_ASSET_DIR / "nuevos_rumbos_fondo_limpio.png"
+_NR_MASCOT_FILES = [
+    "mascotte_01_lamb_paddle.png", "mascotte_02_bunny_cart.png", "mascotte_03_cat.png",
+    "mascotte_04_duck.png", "mascotte_05_lamb_watermelon.png", "mascotte_06_lamb_laptop.png",
+    "mascotte_07_tropical_bug.png", "mascotte_08_lamb_sandcastle.png", "mascotte_09_puppy_float.png",
+    "mascotte_10_lamb_paddle_extra.png", "mascotte_11_bunny_burger.png",
+    "mascotte_03_cat.png", "mascotte_04_duck.png",
+]
+
+def _nr_asset_b64(filename):
+    path = _NR_ASSET_DIR / filename
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+_NR_BACKGROUND_B64 = _nr_asset_b64(_NR_BACKGROUND_FILE.name)
+st.markdown(f"""
+<style>
+.stApp, [data-testid="stAppViewContainer"] {{
+    background: linear-gradient(rgba(4,38,65,.04),rgba(4,38,65,.04)),
+      url("data:image/png;base64,{_NR_BACKGROUND_B64}") center center / cover fixed !important;
+}}
+header[data-testid="stHeader"] {{ background: rgba(0,0,0,0) !important; }}
+/* Non si toccano max-width, padding, font o dimensioni del contenuto originale. */
+.block-container {{ position: relative; z-index: 2; }}
+.hero-vector-wrap {{ display: none !important; }}
+.nr-mascot {{
+    position: fixed; z-index: 1; width: clamp(94px,8.0vw,116px);
+    height: auto; object-fit: contain; pointer-events: none;
+    filter: drop-shadow(0 5px 7px rgba(0,0,0,.23));
+}}
+.nr-m1 {{left:.35vw;top:11vh;}} .nr-m2 {{right:.35vw;top:11vh;}}
+.nr-m3 {{left:.35vw;top:35vh;}} .nr-m4 {{right:.35vw;top:35vh;}}
+.nr-m5 {{left:.35vw;top:59vh;}} .nr-m6 {{right:.35vw;top:59vh;}}
+.nr-m7 {{left:.35vw;top:83vh;}} .nr-m8 {{right:.35vw;top:83vh;}}
+.nr-m9 {{left:20vw;top:.5vh;width:clamp(128px,10.5vw,148px);}}
+.nr-m10 {{left:35vw;top:.5vh;width:clamp(128px,10.5vw,148px);}}
+.nr-m11 {{left:50vw;top:.5vh;width:clamp(128px,10.5vw,148px);}}
+.nr-m12 {{left:65vw;top:.5vh;width:clamp(128px,10.5vw,148px);}}
+.nr-m13 {{left:80vw;top:.5vh;width:clamp(128px,10.5vw,148px);}}
+@media(max-width:1000px) {{
+    .nr-mascot {{width:70px;opacity:.9;}}
+    .nr-m9,.nr-m10,.nr-m11,.nr-m12,.nr-m13 {{display:none;}}
+}}
+@media(max-width:720px) {{ .nr-mascot {{display:none;}} }}
+</style>
+""", unsafe_allow_html=True)
+
+for _nr_index, _nr_filename in enumerate(_NR_MASCOT_FILES, start=1):
+    _nr_image = _nr_asset_b64(_nr_filename)
+    st.markdown(
+        f'<img class="nr-mascot nr-m{_nr_index}" src="data:image/png;base64,{_nr_image}" alt="">',
+        unsafe_allow_html=True,
+    )
 # Catalogo condiviso: il PC mostra tutte le categorie, anche quelle eliminate.
 def cargar_catalogo_compartido_pc():
     global CATEGORIAS_PRODUCTO, CATEGORIAS_DEPOSITO
