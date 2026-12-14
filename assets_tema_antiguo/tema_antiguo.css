@@ -1,0 +1,64 @@
+/* Theme 2 only: no changes to application layout or business logic. */
+.stApp, [data-testid="stAppViewContainer"] {background:var(--dep-wood) center / cover no-repeat fixed !important;color:#f7e8c9!important;}
+.block-container {background:var(--dep-green) center / cover no-repeat fixed; box-shadow:inset 0 0 0 1px #a98a4c,0 4px 18px #160b07a0;}
+/* Decorations are fixed outside the flow, fit fully in their existing slots, never intercept clicks. */
+.nr-mascot {animation:none!important;filter:drop-shadow(0 4px 5px #0008);}
+.nr-mascot.dep56-leaves {top:31vh;left:.4vw;width:clamp(45px,6vw,95px);}
+.nr-mascot.dep56-pen {top:54vh;right:.4vw;width:clamp(45px,6vw,95px);}
+.nr-mascot.dep56-scroll {top:73vh;left:.4vw;width:clamp(45px,6vw,95px);}
+.nr-mascot.dep56-stand {top:72vh;right:.4vw;width:clamp(45px,6vw,95px);}
+.nr-mascot.dep56-tl,.nr-mascot.dep56-tr,.nr-mascot.dep56-bl,.nr-mascot.dep56-br {width:clamp(24px,3vw,46px);}
+.nr-mascot.dep56-tl{top:3.4rem;left:.3vw;} .nr-mascot.dep56-tr{top:3.4rem;right:.3vw;}
+.nr-mascot.dep56-bl{top:auto;bottom:.4vw;left:.3vw;} .nr-mascot.dep56-br{top:auto;bottom:.4vw;right:.3vw;}
+/* Desk objects in the original upper slots. At narrow widths omit peripheral decoration. */
+.nr-mascot.dep56-rect,.nr-mascot.dep56-round,.nr-mascot.dep56-opener,.nr-mascot.dep56-ink,.nr-mascot.dep56-book{width:clamp(36px,5vw,76px);top:5rem;}
+.nr-mascot.dep56-rect{left:.4vw;} .nr-mascot.dep56-round{left:7vw;} .nr-mascot.dep56-opener{left:15vw;} .nr-mascot.dep56-ink{left:auto;right:12vw;} .nr-mascot.dep56-book{left:auto;right:.4vw;}
+/* Header keeps original flex item and text metrics. Only the title wording is a permitted exception. */
+.titulo-principal{background:var(--dep-title) center / 100% 100% no-repeat!important;border-color:transparent!important;box-shadow:none!important;color:#f3d690!important;text-shadow:0 2px 2px #25160c,0 -1px #fff0c5!important;}
+.titulo-principal::before,.titulo-principal::after{background:none!important;}
+.titulo-principal>span:first-child{visibility:hidden;}
+.titulo-principal .dep56-title-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;visibility:visible;letter-spacing:inherit;font-size:inherit;}
+/* Keep the central title's original font-size declaration; use existing width, title artwork does not affect layout. */
+.titulo-side-vector{background-position:center;background-repeat:no-repeat;background-size:contain;}
+.titulo-side-vector img{opacity:0;animation:none!important;}
+.titulo-side-vector:first-child{background-image:var(--dep-rect);}
+.titulo-side-vector:last-child{background-image:var(--dep-opener);}
+.icono-lateral-wrap{background-position:left center!important;background-repeat:no-repeat!important;background-size:contain!important;}
+.icono-lateral-wrap img{opacity:0;}
+.icono-lateral-wrap.dep56-side-SANTACRUZ{background:var(--dep-round) left center / auto 85% no-repeat!important;}
+.icono-lateral-wrap.dep56-side-TARIJA{background:var(--dep-ink) left center / auto 85% no-repeat!important;}
+.icono-lateral-wrap.dep56-side-CAMIONCITO{background:var(--dep-book) left center / auto 85% no-repeat!important;}
+/* Existing buttons remain clickable; 9-slice keeps the two studs round even on wide bars. */
+:is(div.stButton,div[data-testid="stButton"])>button{background:var(--dep-red) center / cover!important;border-color:transparent!important;box-shadow:0 3px 5px #180b08a0!important;color:#fae8bf!important;text-shadow:0 1px 2px #1a0b03!important;backdrop-filter:none!important;}
+:is(div.stButton,div[data-testid="stButton"])>button::before{content:"";position:absolute;inset:0;pointer-events:none;border-style:solid;border-color:transparent;border-width:1px;border-image-source:var(--dep-button-red);border-image-slice:49 52 fill;border-image-width:49% 24px;border-image-repeat:stretch;z-index:0;}
+:is(div.stButton,div[data-testid="stButton"])>button>*{position:relative;z-index:1;color:#fae8bf!important;}
+[class*="st-key-btn_hdr_"] button::before{border-image-source:var(--dep-button-green)!important;border-image-slice:50 56 fill!important;}
+[class*="st-key-toggle_tabla_"] button::before,.st-key-toggle_deposito_panel button::before{border-image-source:var(--dep-bar)!important;border-image-slice:33 34 fill!important;border-image-width:49% 22px!important;}
+:is(div.stButton,div[data-testid="stButton"])>button:hover{box-shadow:0 3px 8px #120905c0!important;border-color:#b89a62!important;}
+:is(div.stButton,div[data-testid="stButton"])>button:disabled{filter:saturate(.5);opacity:.62;}
+[data-testid="stDownloadButton"]>button{background:var(--dep-paper) center / cover!important;border-color:#b19a72!important;color:#3b2918!important;box-shadow:0 3px 5px #180b0855!important;}
+.titulo-total-rango{background:var(--dep-totals) center / 100% 100% no-repeat!important;border-color:transparent!important;box-shadow:0 4px 6px #1d0f0866;}
+.titulo-total-rango span{color:#382315!important;text-shadow:none!important;}
+.titulo-total-rango img{filter:grayscale(1) sepia(.7) contrast(.85)!important;}
+[data-testid="stMetric"]{background:var(--dep-quantity) center / 100% 100% no-repeat!important;border-color:transparent!important;box-shadow:0 4px 7px #1d0f0866;}
+[data-testid="stMetricLabel"] *,[data-testid="stMetricValue"] *{color:#3b2918!important;-webkit-text-fill-color:#3b2918!important;text-shadow:none!important;}
+[data-baseweb="input"]>div,[data-baseweb="select"]>div,[data-baseweb="base-input"],[data-testid="stDateInput"] input{background:var(--dep-filter) center / 100% 100% no-repeat!important;border-color:#baa47e!important;color:#302418!important;}
+[data-baseweb="select"] span,[data-baseweb="select"] input{color:#302418!important;}
+.dep56-resumen{background:var(--dep-bar) center / 100% 100% no-repeat!important;border-color:#b29564!important;box-shadow:0 4px 8px #180b0866!important;}
+[data-testid="stExpander"]{background:transparent!important;border-color:#ad8d55!important;box-shadow:none!important;}
+[data-testid="stExpander"] summary{background:var(--dep-red) center / cover!important;}
+[data-testid="stExpander"] details[open]>div{background:#efdfc1!important;border-top-color:#b99c70!important;}
+[data-testid="stExpander"] details[open] label,[data-testid="stExpander"] details[open] p,[data-testid="stExpander"] details[open] .stMarkdown{color:#39291c!important;}
+.deposito-vectores-linea img,.dep56-inv-mascotas img{visibility:hidden;}
+.deposito-vector-item,.dep56-inv-mascotas>div{background-repeat:no-repeat;background-size:contain;background-position:center;}
+.deposito-vector-item:nth-child(1){background-image:var(--dep-scroll);}.deposito-vector-item:nth-child(2){background-image:var(--dep-pen);}.deposito-vector-item:nth-child(3){background-image:var(--dep-stand);}.deposito-vector-item:nth-child(4){background-image:var(--dep-leaves);}.deposito-vector-item:nth-child(5){background-image:var(--dep-book);}
+.dep56-inv-mascotas>div:nth-child(2){background-image:var(--dep-rect);}.dep56-inv-mascotas>div:nth-child(3){background-image:var(--dep-round);}.dep56-inv-mascotas>div:nth-child(4){background-image:var(--dep-ink);}.dep56-inv-mascotas>div:nth-child(5){background-image:var(--dep-scroll);}
+[data-testid="stDataEditor"]{background-color:#f7efdc!important;border-color:#a98c63!important;box-shadow:0 3px 5px #180b0855!important;}
+@media(max-width:1000px){.nr-mascot{display:none!important;}}
+
+.titulo-principal{background-image:var(--dep-title-text)!important;background-size:contain!important;}
+.titulo-principal .dep56-title-text{visibility:hidden;}
+
+/* At desktop sizes, keep decoration in available outer gutters, below the content. */
+.nr-mascot.dep56-tl,.nr-mascot.dep56-tr,.nr-mascot.dep56-bl,.nr-mascot.dep56-br{z-index:3;pointer-events:none;}
+@media(max-width:1100px){.nr-mascot{display:none!important;}}
