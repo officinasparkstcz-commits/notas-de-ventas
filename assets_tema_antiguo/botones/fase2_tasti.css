@@ -1,0 +1,444 @@
+/* FASE 2 — Solo rivestimenti dei pulsanti, senza geometria del layout. */
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary,
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-btn_hdr_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-toggle_tabla_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) .st-key-toggle_deposito_panel [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) .titulo-principal {
+  color:#ffe2a0 !important; -webkit-text-fill-color:#ffe2a0 !important;
+  text-shadow:0 1px 2px #120904, 0 0 1px #251307 !important;
+  font-style:normal !important;
+  border-color:#2c1a13 !important;
+  box-shadow:0 3px 4px #170b0680,inset 0 1px 2px #ffffff10,inset 0 -2px 4px #12080470 !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary {
+  border-radius:3px !important;
+  background-color:#521c20 !important;
+  background-image:var(--p2-tl),var(--p2-tr),var(--p2-bl),var(--p2-br),linear-gradient(180deg,#2c090d18,#15050744),var(--p2-red) !important;
+  background-position:top left,top right,bottom left,bottom right,center,center !important;
+  background-size:auto 33%,auto 33%,auto 33%,auto 33%,100% 100%,cover !important;
+  background-repeat:no-repeat !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-btn_hdr_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-toggle_tabla_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) .st-key-toggle_deposito_panel [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) .titulo-principal {
+  background-color:#1a3924 !important;
+  background-image:var(--p2-stud),var(--p2-stud),linear-gradient(180deg,#061b0830,#06150955),var(--p2-green) !important;
+  background-position:left 5px center,right 5px center,center,center !important;
+  background-size:auto 30%,auto 30%,100% 100%,cover !important;
+  background-repeat:no-repeat !important;
+  border-radius:12px !important;
+}
+:is(#dep56_phase2_specificity, .stApp) .titulo-principal { border-radius:18px !important; background-position:left 12px center,right 12px center,center,center !important; }
+:is(#dep56_phase2_specificity, .stApp) .titulo-principal::before, :is(#dep56_phase2_specificity, .stApp) .titulo-principal::after { background:none !important; }
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button :is(p,span,strong,div),
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button :is(p,span,strong,div),
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button :is(p,span,strong,div),
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary :is(p,strong),
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-btn_hdr_"] [data-testid="stButton"] > button :is(p,span,strong,div),
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-toggle_tabla_"] [data-testid="stButton"] > button :is(p,span,strong,div),
+:is(#dep56_phase2_specificity, .stApp) .st-key-toggle_deposito_panel [data-testid="stButton"] > button :is(p,span,strong,div),
+:is(#dep56_phase2_specificity, .stApp) .titulo-principal :is(p,span,strong,div) {
+  color:#ffe2a0 !important; -webkit-text-fill-color:#ffe2a0 !important;
+  text-shadow:0 1px 2px #120904, 0 0 1px #251307 !important;
+  font-family:Georgia, "Palatino Linotype", "Book Antiqua", serif !important;
+  font-style:normal !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button svg,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button svg,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button svg,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary svg {color:#ffe2a0 !important; fill:currentColor !important;}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button:hover,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button:hover,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button:hover,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary:hover {filter:brightness(1.08) !important; border-color:#21140e !important;}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button:focus-visible,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button:focus-visible,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button:focus-visible,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary:focus-visible {outline-color:#d4caba !important;}
+
+
+/* FASE 2B — leggibilità. Nessuna modifica a colonne, larghezze,
+   padding, altezze minime, spazi dei componenti o tabelle. */
+:is(#dep56_phase2_specificity, .stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button,
+:is(#dep56_phase2_specificity, .stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button :is(p,span,strong) {
+  font-size:17px !important;
+  font-weight:700 !important;
+  line-height:1.2 !important;
+}
+:is(#dep56_phase2_specificity, .stApp) :is([class*="st-key-toggle_tabla_"],.st-key-toggle_deposito_panel) [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) :is([class*="st-key-toggle_tabla_"],.st-key-toggle_deposito_panel) [data-testid="stButton"] > button :is(p,span,strong) {
+  font-size:19px !important;
+  font-weight:700 !important;
+}
+/* Smaller original controls: larger visible weight, without forcing wraps. */
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-btn_hdr_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-btn_hdr_"] [data-testid="stButton"] > button :is(p,span,strong) {
+  font-size:16px !important;
+  font-weight:700 !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary :is(p,strong) {
+  font-weight:700 !important;
+}
+/* Remove embedded pictograms without removing native expand chevrons. */
+:is(#dep56_phase2_specificity, .stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button img,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary img {
+  visibility:hidden !important;
+}
+/* Replace the modern range header look, keeping its original footprint. */
+:is(#dep56_phase2_specificity, .stApp) .titulo-total-rango {
+  position:relative;
+  background-color:#17351f !important;
+  background-image:var(--p2-stud),var(--p2-stud),linear-gradient(180deg,#061b0830,#06150955),var(--p2-green) !important;
+  background-position:left 7px center,right 7px center,center,center !important;
+  background-size:10px auto,10px auto,100% 100%,cover !important;
+  background-repeat:no-repeat !important;
+  border-color:#2c1a13 !important;
+  box-shadow:0 3px 4px #170b0680,inset 0 -2px 4px #12080470 !important;
+}
+:is(#dep56_phase2_specificity, .stApp) .titulo-total-rango span {
+  color:#ffe2a0 !important;
+  -webkit-text-fill-color:#ffe2a0 !important;
+  font-family:Georgia,"Palatino Linotype",serif !important;
+  font-weight:700 !important;
+  text-shadow:0 1px 2px #120904 !important;
+  position:absolute;
+  left:20px; right:20px;
+  text-align:center;
+}
+@media(max-width:720px) {
+  :is(#dep56_phase2_specificity, .stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button,
+  :is(#dep56_phase2_specificity, .stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button :is(p,span,strong) {font-size:15px !important;}
+  :is(#dep56_phase2_specificity, .stApp) :is([class*="st-key-toggle_tabla_"],.st-key-toggle_deposito_panel) [data-testid="stButton"] > button :is(p,span,strong) {font-size:17px !important;}
+}
+
+/* FASE 2 — Solo rivestimenti dei pulsanti, senza geometria del layout. */
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stDownloadButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stFormSubmitButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-btn_hdr_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) [class*="st-key-toggle_tabla_"] [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) .st-key-toggle_deposito_panel [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) .titulo-principal {
+  font-family:Georgia, "Palatino Linotype", "Book Antiqua", serif !important;
+}
+
+/* FASE 2C — esclusivamente i 3 comandi NOTAS e le 3 intestazioni espandibili. */
+/* Le altre misure (compreso CONTROL DE INVENTARIO Y DEPÓSITO) non cambiano. */
+:is(#dep56_phase2_specificity, .stApp) :is(.st-key-toggle_tabla_SANTACRUZ,.st-key-toggle_tabla_TARIJA,.st-key-toggle_tabla_CAMIONCITO) [data-testid="stButton"] > button {
+  min-height:65px !important;
+}
+:is(#dep56_phase2_specificity, .stApp) :is(.st-key-toggle_tabla_SANTACRUZ,.st-key-toggle_tabla_TARIJA,.st-key-toggle_tabla_CAMIONCITO) [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity, .stApp) :is(.st-key-toggle_tabla_SANTACRUZ,.st-key-toggle_tabla_TARIJA,.st-key-toggle_tabla_CAMIONCITO) [data-testid="stButton"] > button :is(p,span,strong) {
+  font-size:23px !important;
+  line-height:1.2 !important;
+}
+/* Il font serif personalizzato non deve trasformare la freccia Material
+   in una parola (ad esempio "arrow_right") che deborda sulla scritta. */
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary {
+  align-items:center !important;
+  gap:12px !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary [data-testid="stMarkdownContainer"] {
+  min-width:0 !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary :is(p,strong) {
+  font-family:Georgia,"Palatino Linotype","Book Antiqua",serif !important;
+  line-height:1.25 !important;
+  white-space:normal !important;
+  overflow-wrap:break-word !important;
+}
+/* Freccia geometrica indipendente dal font: una sola, in uno spazio dedicato.
+   Le vecchie versioni che usano SVG mantengono la loro icona nativa. */
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary :is([data-testid="stIconMaterial"],.material-icons,.material-symbols-rounded,.material-symbols-outlined) {
+  position:relative !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex:0 0 20px !important;
+  width:20px !important;
+  min-width:20px !important;
+  max-width:20px !important;
+  height:20px !important;
+  box-sizing:border-box !important;
+  font-size:0 !important;
+  line-height:0 !important;
+  letter-spacing:0 !important;
+  text-shadow:none !important;
+  overflow:hidden !important;
+  color:transparent !important;
+  -webkit-text-fill-color:transparent !important;
+  transform:none !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details > summary :is([data-testid="stIconMaterial"],.material-icons,.material-symbols-rounded,.material-symbols-outlined)::before {
+  content:"" !important;
+  position:absolute !important;
+  width:8px !important;
+  height:8px !important;
+  border-right:2px solid #ffe2a0 !important;
+  border-bottom:2px solid #ffe2a0 !important;
+  transform:rotate(-45deg) !important;
+  left:4px !important;
+  top:5px !important;
+}
+:is(#dep56_phase2_specificity, .stApp) [data-testid="stExpander"] details[open] > summary :is([data-testid="stIconMaterial"],.material-icons,.material-symbols-rounded,.material-symbols-outlined)::before {
+  transform:rotate(45deg) !important;
+}
+@media(max-width:720px) {
+  :is(#dep56_phase2_specificity, .stApp) :is(.st-key-toggle_tabla_SANTACRUZ,.st-key-toggle_tabla_TARIJA,.st-key-toggle_tabla_CAMIONCITO) [data-testid="stButton"] > button,
+  :is(#dep56_phase2_specificity, .stApp) :is(.st-key-toggle_tabla_SANTACRUZ,.st-key-toggle_tabla_TARIJA,.st-key-toggle_tabla_CAMIONCITO) [data-testid="stButton"] > button :is(p,span,strong) {
+    font-size:19px !important;
+  }
+}
+
+/* FASE 3 — Carta antica. Regole visive per la tabella prezzi nativa.
+   L'editor Streamlit disegna le celle su canvas: la colorazione calda
+   agisce sul disegno, non sui dati né sugli editor. */
+:is(#dep56_phase2_specificity,.stApp) .st-key-precios_editor_integrado :is([data-testid="stDataEditor"],[data-testid="stDataFrame"]) {
+  background-color:#f4e7ca !important;
+  border-color:#a48b62 !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .st-key-precios_editor_integrado :is([data-testid="stDataEditor"],[data-testid="stDataFrame"]) canvas,
+:is(#dep56_phase2_specificity,.stApp) .st-key-nr_precio_tabella_pc_form canvas {
+  filter:sepia(0.46) saturate(1.06) brightness(0.98) !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .st-key-precios_editor_integrado [role="columnheader"] {
+  background-color:#e9d5ad !important;
+  color:#382819 !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .leyenda-inventario .ingreso {
+  background:#36523b !important;
+  color:#fff0c9 !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .leyenda-inventario .salida {
+  background:#653b3d !important;
+  color:#fff0c9 !important;
+}
+
+/* FASE 4: pergamena fotografica dell'utente; rivestimenti e testi soltanto. */
+/* Resumen general rimane l'intestazione originale, ora come targa in cuoio chiaro. */
+:is(#dep56_phase2_specificity,.stApp) .dep56-resumen {
+  background-color:#ad7540 !important;
+  background-image:var(--p2-tl),var(--p2-tr),var(--p2-bl),var(--p2-br),linear-gradient(180deg,rgba(68,36,9,.19),rgba(53,27,9,.34)),var(--p2-light) !important;
+  background-position:top left,top right,bottom left,bottom right,center,center !important;
+  background-size:auto 36%,auto 36%,auto 36%,auto 36%,100% 100%,cover !important;
+  background-repeat:no-repeat !important;
+  border-color:#3b2417 !important;
+  box-shadow:0 3px 5px #2a150c98,inset 0 -2px 4px #44260966 !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .dep56-resumen :is(strong,span) {
+  color:#ffe6a8 !important;
+  -webkit-text-fill-color:#ffe6a8 !important;
+  font-family:Georgia,"Palatino Linotype",serif !important;
+  font-weight:700 !important;
+  text-shadow:0 1px 2px #2e1908,0 -1px 1px #4a2b0c !important;
+  -webkit-text-stroke:.25px #633d16;
+}
+/* Nessuna freccia nel testo dei pulsanti o delle targhe espandibili.
+   Conserva lo spazio del controllo nativo e la sua funzionalità. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary :is([data-testid="stIconMaterial"],.material-icons,.material-symbols-rounded,.material-symbols-outlined,svg) {
+  visibility:hidden !important;
+}
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary :is([data-testid="stIconMaterial"],.material-icons,.material-symbols-rounded,.material-symbols-outlined)::before {
+  content:none !important;
+}
+/* Tutti i riquadri con numeri, grandezze o importi: la stessa carta antica. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stMetric"] {
+  background:#ead5ad var(--p2-paper) center / 100% 100% no-repeat !important;
+  border-color:#a78b5c !important;
+  box-shadow:0 3px 6px #2d180c80,inset 0 0 6px #75502135 !important;
+}
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stMetricLabel"],[data-testid="stMetricValue"]),
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stMetricLabel"],[data-testid="stMetricValue"]) * {
+  color:#382819 !important;
+  -webkit-text-fill-color:#382819 !important;
+  text-shadow:none !important;
+}
+/* La tabella nativa dei prezzi è un canvas opaco.
+   Un velo fotografico multiply lascia il testo leggibile senza modificare i dati. */
+:is(#dep56_phase2_specificity,.stApp) .st-key-precios_editor_integrado :is([data-testid="stDataEditor"],[data-testid="stDataFrame"]) {
+  position:relative;
+  isolation:isolate;
+  background:#ead5ad var(--p2-paper) center / 100% 100% no-repeat !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .st-key-precios_editor_integrado :is([data-testid="stDataEditor"],[data-testid="stDataFrame"])::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:var(--p2-paper) center / 100% 100% no-repeat;
+  mix-blend-mode:multiply;
+  opacity:.65;
+  z-index:1;
+  pointer-events:none;
+}
+:is(#dep56_phase2_specificity,.stApp) .st-key-precios_editor_integrado :is([data-testid="stDataEditor"],[data-testid="stDataFrame"]) canvas,
+:is(#dep56_phase2_specificity,.stApp) .st-key-nr_precio_tabella_pc_form canvas {
+  filter:none !important;
+}
+
+/* FASE 4B — rovere dorato / ciliegio scelto dall'utente.
+   Solo pannelli aperti, senza cambiare la geometria o le tabelle in papiro. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] {
+  border-color:#2c1a13 !important;
+}
+/* Paint the visible expander surface itself with a direct, compressed photograph.
+   Its content wrapper cannot hide the grain behind an opaque fallback. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details[open] {
+  background: #bd8956 url("__DEP56_OAK_URI__") center center / cover no-repeat !important;
+}
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details[open] > div {
+  background:transparent !important;
+  border-top-color:#382315 !important;
+  box-shadow:inset 0 1px 3px rgba(68,39,16,.22) !important;
+}
+/* Scritte descrittive in inchiostro bruno scuro, senza modificare carattere o font-size. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details[open] > div :is(label,p,.stMarkdown,h1,h2,h3,h4) {
+  color:#281709 !important;
+}
+/* I pulsanti conservano la propria scritta dorata: la regola sopra non deve coprirla. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details[open] > div :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) button :is(p,span,strong,div) {
+  color:#ffe2a0 !important;
+  -webkit-text-fill-color:#ffe2a0 !important;
+}
+/* Sostituisce il celeste nativo delle finestrelle informative con carta calda;
+   il contenuto e i controlli di stato rimangono identici. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details[open] > div [data-testid="stAlert"],
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details[open] > div [data-testid="stAlert"] :is([data-testid="stAlertContainer"],[data-baseweb="notification"],[role="alert"]) {
+  background:#ead5ad var(--p2-paper) center / 100% 100% no-repeat !important;
+  color:#382819 !important;
+}
+
+/* FASE 4D — no cornici gialle, solo pelle, borchie ed ombra discreta.
+   Conserva lo spessore dei bordi per non cambiare le dimensioni. */
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button,
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary,
+:is(#dep56_phase2_specificity,.stApp) :is(.titulo-principal,.titulo-total-rango,.dep56-resumen) {
+  border-color:#281711 !important;
+  box-shadow:0 3px 4px rgba(16,7,4,.48),inset 0 -2px 4px rgba(15,6,3,.42) !important;
+}
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button:hover,
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary:hover {
+  border-color:#281711 !important;
+  box-shadow:0 3px 4px rgba(16,7,4,.48),inset 0 -2px 4px rgba(15,6,3,.42) !important;
+}
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button:focus:not(:focus-visible),
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary:focus:not(:focus-visible) {
+  outline:none !important;
+  border-color:#281711 !important;
+  box-shadow:0 3px 4px rgba(16,7,4,.48),inset 0 -2px 4px rgba(15,6,3,.42) !important;
+}
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button:focus-visible,
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary:focus-visible {
+  outline:2px solid #d4caba !important;
+  outline-offset:2px !important;
+  border-color:#281711 !important;
+}
+
+/* FASE 6 — CUOIO IMBOTTITO
+   Tre piani di luce sovrapposti al vero cuoio: calotta morbida, curvatura
+   verticale e lati che scendono verso la base. Borchie e grana restano
+   separate; nessuna modifica a misure, geometria, testo o spazi.
+   Il bordo inferiore scuro e l'ombra di contatto danno uno spessore reale
+   percepibile sul legno, senza cornici gialle e senza effetto plastica. */
+:is(#dep56_phase2_specificity,.stApp) {
+  --p6-leather-bulge:
+    radial-gradient(ellipse 82% 95% at 43% 22%,
+      rgba(255,224,182,.18) 0%, rgba(255,224,182,.08) 36%,
+      rgba(255,224,182,0) 67%, rgba(16,7,4,.17) 100%),
+    linear-gradient(180deg,
+      rgba(15,7,4,.29) 0%, rgba(255,230,194,.09) 8%,
+      rgba(255,230,194,.16) 24%, rgba(255,230,194,.06) 43%,
+      rgba(14,5,4,0) 55%, rgba(14,5,4,.13) 73%,
+      rgba(14,5,4,.37) 91%, rgba(8,3,2,.56) 100%),
+    linear-gradient(90deg,
+      rgba(12,5,3,.38) 0%, transparent 6%, transparent 94%,
+      rgba(12,5,3,.36) 100%);
+  --p6-sidewall:#311519;
+
+}
+
+/* Bordeaux: borchie angolari nelle posizioni originali, sopra il rilievo. */
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button,
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary {
+  background-image:var(--p2-tl),var(--p2-tr),var(--p2-bl),var(--p2-br),
+    var(--p6-leather-bulge),var(--p2-red) !important;
+  background-position:top left,top right,bottom left,bottom right,center,center,center,center !important;
+  background-size:auto 33%,auto 33%,auto 33%,auto 33%,100% 100%,100% 100%,100% 100%,cover !important;
+}
+
+/* Verde scuro: stessi pulsanti, stesse borchie, nessuna nuova cornice. */
+:is(#dep56_phase2_specificity,.stApp) :is([class*="st-key-btn_hdr_"],[class*="st-key-toggle_tabla_"],.st-key-toggle_deposito_panel) [data-testid="stButton"] > button,
+:is(#dep56_phase2_specificity,.stApp) .titulo-principal {
+  --p6-sidewall:#142619;
+  background-image:var(--p2-stud),var(--p2-stud),
+    var(--p6-leather-bulge),var(--p2-green) !important;
+  background-position:left 5px center,right 5px center,center,center,center,center !important;
+  background-size:auto 30%,auto 30%,100% 100%,100% 100%,100% 100%,cover !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .titulo-principal {
+  background-position:left 12px center,right 12px center,center,center,center,center !important;
+}
+:is(#dep56_phase2_specificity,.stApp) .titulo-total-rango {
+  --p6-sidewall:#142619;
+  background-image:var(--p2-stud),var(--p2-stud),
+    var(--p6-leather-bulge),var(--p2-green) !important;
+  background-position:left 7px center,right 7px center,center,center,center,center !important;
+  background-size:10px auto,10px auto,100% 100%,100% 100%,100% 100%,cover !important;
+}
+/* Cuoio chiaro: anche RESUMEN GENERAL acquista lo stesso volume. */
+:is(#dep56_phase2_specificity,.stApp) .dep56-resumen {
+  --p6-sidewall:#654022;
+  background-image:var(--p2-tl),var(--p2-tr),var(--p2-bl),var(--p2-br),
+    var(--p6-leather-bulge),var(--p2-light) !important;
+  background-position:top left,top right,bottom left,bottom right,center,center,center,center !important;
+  background-size:auto 36%,auto 36%,auto 36%,auto 36%,100% 100%,100% 100%,100% 100%,cover !important;
+}
+
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button,
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary,
+:is(#dep56_phase2_specificity,.stApp) :is(.titulo-principal,.titulo-total-rango,.dep56-resumen) {
+  --p6-depth:
+    inset 0 1px 1px rgba(255,237,211,.24),
+    inset 0 3px 5px rgba(255,237,211,.08),
+    inset 2px 0 5px rgba(13,6,3,.30),
+    inset -2px 0 5px rgba(13,6,3,.30),
+    inset 0 -5px 8px rgba(10,4,2,.57),
+    0 4px 0 var(--p6-sidewall),
+    0 6px 2px -1px rgba(21,9,5,.86),
+    0 10px 13px -4px rgba(12,5,2,.79);
+  --p6-pressed:
+    inset 0 2px 5px rgba(10,4,2,.40),
+    inset 0 -3px 6px rgba(10,4,2,.35),
+    inset 1px 0 4px rgba(13,6,3,.23),
+    inset -1px 0 4px rgba(13,6,3,.23),
+    0 1px 0 var(--p6-sidewall),
+    0 3px 4px -1px rgba(12,5,2,.70);
+}
+
+/* Ombre applicate a ogni controllo in pelle, anche nei pannelli aperti.
+   La maggiore specificità impedisce alle fasi precedenti di appiattire
+   nuovamente il cuoio al passaggio del mouse o dopo un clic. */
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button,
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary,
+:is(#dep56_phase2_specificity,.stApp) :is(.titulo-principal,.titulo-total-rango,.dep56-resumen),
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button:is(:hover,:focus:not(:focus-visible)),
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary:is(:hover,:focus:not(:focus-visible)) {
+  box-shadow:var(--p6-depth) !important;
+}
+:is(#dep56_phase2_specificity,.stApp) :is([data-testid="stButton"],[data-testid="stDownloadButton"],[data-testid="stFormSubmitButton"]) > button:is(:active,:active:hover,:active:focus),
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"] details > summary:is(:active,:active:hover,:active:focus) {
+  box-shadow:var(--p6-pressed) !important;
+}
+/* Gli expander chiusi ritagliano normalmente l'ombra esterna del summary.
+   La stessa base scura resta visibile sul contenitore già esistente,
+   senza rimuovere overflow, arrotondamenti o confini di layout. */
+:is(#dep56_phase2_specificity,.stApp) [data-testid="stExpander"]:has(>details:not([open])) {
+  box-shadow:0 4px 0 #311519,0 6px 2px -1px rgba(21,9,5,.86),0 10px 13px -4px rgba(12,5,2,.79) !important;
+}
