@@ -1,0 +1,167 @@
+/* FASE 15 — antique desktop, fixed furniture, genuinely scrollable center. */
+.stApp {
+    --nr-f15-header-h: clamp(165px, 37dvh, 310px);
+    --nr-f15-content-h: calc(100dvh - var(--nr-f15-header-h) - 20px);
+}
+.stApp [data-testid="stMain"],
+.stApp section.main {
+    height: 100dvh !important;
+    overflow: hidden !important;
+}
+.stApp .block-container {
+    width: min(74vw, 1500px) !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    overflow: visible !important;
+}
+.stApp [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] style):not(:has(.nr-f15-header,button,input,select,textarea)) {
+    display: none !important;
+}
+.stApp [data-testid="stLayoutWrapper"]:has(> [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] style)):not(:has(.nr-f15-header,button,input,select,textarea)) {
+    display: none !important;
+}
+.stApp img.nr-desk-photo-f11 {
+    visibility: visible !important;
+    display: block !important;
+    opacity: 1 !important;
+    max-width: none !important;
+    max-height: none !important;
+    animation: none !important;
+    pointer-events: none !important;
+    object-fit: contain !important;
+    background: transparent !important;
+    filter: drop-shadow(2px 4px 3px rgba(20,9,3,.28));
+}
+.stApp .nr-f12-slot {
+    position: relative;
+    flex: none;
+    pointer-events: none;
+}
+/* Fixed by structure: these are siblings of the independent scroller,
+   not children of the scrolling region. No header spacers. */
+.stApp .nr-f15-header {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    height: var(--nr-f15-header-h);
+    margin: 0;
+    display: grid;
+    grid-template-columns: 23% 54% 23%;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: end;
+    overflow: visible;
+    pointer-events: none;
+}
+.stApp .nr-f15-header-middle {
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 2px;
+}
+.stApp .nr-f15-globe-box {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: 0;
+}
+.stApp .nr-f15-header .titulo-principal {
+    box-sizing: border-box;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: clamp(8px, 1.5vh, 16px) 10px !important;
+    font-size: clamp(28px, 5.2vh, 60px) !important;
+    line-height: 1.1 !important;
+    flex: 0 0 auto;
+}
+.stApp .nr-f15-header-lamp,
+.stApp .nr-f15-header-scroll {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: 1px;
+    min-width: 0;
+}
+.stApp .nr-f15-title-slot {
+    width: min(96%, calc(var(--nr-f15-header-h) * .90));
+    height: auto;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+}
+/* Four visible objects on each side, occupying only the exterior gutters.
+   They stay in place because only nr_f15_scroll scrolls. */
+.stApp .nr-f15-rail {
+    position: absolute;
+    top: 64px;
+    width: clamp(0px, calc((100vw - 100%) / 2 - 16px), 245px);
+    height: calc(100dvh - 70px);
+    display: grid;
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    justify-items: center;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 6px 4px;
+    pointer-events: none;
+}
+.stApp .nr-f15-left { right: calc(100% + 8px); }
+.stApp .nr-f15-right { left: calc(100% + 8px); }
+.stApp .nr-f15-rail-slot {
+    width: min(100%, calc((100dvh - 110px) / 4));
+    height: auto;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+}
+/* The only vertical page-level scrollbar belongs to the original notes,
+   inventory, summary and prices, starting with Santa Cruz. */
+.stApp .st-key-nr_f15_scroll {
+    box-sizing: border-box !important;
+    height: var(--nr-f15-content-h) !important;
+    max-height: var(--nr-f15-content-h) !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 0 !important;
+    scrollbar-width: thin;
+    scrollbar-color: #8b6634 transparent;
+    overscroll-behavior-y: contain;
+    background: transparent !important;
+}
+.stApp [data-testid="stLayoutWrapper"]:has(> .st-key-nr_f15_scroll),
+.stApp [data-testid="stVerticalBlockBorderWrapper"]:has(> .st-key-nr_f15_scroll) {
+    height: var(--nr-f15-content-h) !important;
+    max-height: var(--nr-f15-content-h) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+@media (max-width: 700px) {
+    .stApp { --nr-f15-header-h: clamp(130px,31dvh,220px); }
+    .stApp .block-container { width: 96vw !important; }
+    .stApp .nr-f15-rail { display: none !important; }
+    .stApp .nr-f15-header .titulo-principal {font-size:clamp(20px,6vw,36px)!important;}
+}
+
+/* FASE 16: vista prospettica unificata. Gli arredi sono nella foto fissa,
+   non nelle vecchie immagini individuali. Il pannello centrale resta autonomo. */
+.stApp { --nr-f15-header-h: clamp(154px, 30dvh, 350px); }
+.stApp .nr-f16-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 0 3px !important;
+    box-sizing: border-box;
+}
+.stApp .nr-f16-header .nr-f15-header-middle {
+    width: 100%;
+    height: auto;
+    justify-content: flex-end;
+}
+.stApp .nr-f16-header .titulo-principale { width: 100% !important; }
+@media (max-width: 700px) {
+    .stApp { --nr-f15-header-h: clamp(112px, 28dvh, 220px); }
+}
