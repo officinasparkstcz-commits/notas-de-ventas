@@ -452,9 +452,8 @@ CATEGORIAS_NO_OFRECER_EN_NOTAS = {
 
 
 def categorias_editor_notas(dataframe=None):
-    """El menú de nuevas notas contiene solo categorías activas."""
-    # Solo nombres activos confirmados por Supabase.
-    return list(CATEGORIAS_CONFIG_ACTIVAS) or [""]
+    """El menú permite dejar la categoría vacía o elegir una categoría activa."""
+    return [""] + [nombre for nombre in CATEGORIAS_CONFIG_ACTIVAS if nombre]
 
 
 def aplicar_interfaz_por_usuario():
@@ -2206,7 +2205,7 @@ def guardar_cambios_notas(sede, anterior, editado):
         # La lista es cerrada para TODOS, incluido Toni. Las categorías
         # históricas se conservan si no se modifican. El borrador vacío
         # creado por Añadir Nota continúa funcionando como antes.
-        if antes["categoria"] != despues["categoria"]:
+        if antes["categoria"] != despues["categoria"] and despues["categoria"] != "":
             if categorias_validas is None:
                 try:
                     filas_catalogo = cargar_tabla_completa_supabase("categorias_config")
@@ -2220,7 +2219,7 @@ def guardar_cambios_notas(sede, anterior, editado):
                     categorias_validas = set()  # Si falla la consulta, no autorizar el cambio.
             if despues["categoria"] not in categorias_validas:
                 st.session_state[f"categoria_aviso_{sede}"] = (
-                    "Categoría no válida. Selecciona una categoría activa de la lista. "
+                    "Categoría no válida. Selecciona una categoría activa de la lista o déjala vacía. "
                     "Solo Toni puede añadir o modificar categorías desde la sección de gestión."
                 )
                 cantidad_cambios += 1  # recarga la fila original sin escribirla
@@ -2608,8 +2607,8 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 this.select.style.background = '#ffffff';
                 this.select.setAttribute('aria-label', 'Selecciona una categoría activa');
 
-                this.validos = new Set((Array.isArray(params.values) ? params.values : [])
-                    .map(String).filter(v => v !== ''));
+                this.validos = new Set(['', ...(Array.isArray(params.values) ? params.values : [])
+                    .map(String)]);
                 // El valor antiguo sigue visible, pero no se ofrece como
                 // categoría seleccionable si está eliminado o es histórico.
                 if (!this.validos.has(this.original)) {
@@ -2623,7 +2622,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 this.validos.forEach(valor => {
                     const opcion = document.createElement('option');
                     opcion.value = valor;
-                    opcion.textContent = valor;
+                    opcion.textContent = valor === '' ? '— Sin categoría —' : valor;
                     this.select.appendChild(opcion);
                 });
                 this.select.value = this.original;
@@ -2676,7 +2675,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         tooltipValueGetter=JsCode(
             """
             function(params) {
-                return 'Haz doble clic: selecciona una categoría activa de la lista.';
+                return 'Haz doble clic: selecciona una categoría activa o deja el campo vacío.';
             }
             """
         ),
