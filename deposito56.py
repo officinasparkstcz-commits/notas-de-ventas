@@ -2189,6 +2189,9 @@ def guardar_cambios_notas(sede, anterior, editado):
         if entero_seguro(fila.get("_id")) > 0
     }
     cantidad_cambios = 0
+    # El catálogo se consulta de nuevo cuando se cambia una categoría:
+    # una sesión antigua no puede guardar nombres eliminados o inventados.
+    categorias_validas = None
 
     for _, fila in editado.iterrows():
         identificador = entero_seguro(fila.get("_id"))
@@ -2199,6 +2202,29 @@ def guardar_cambios_notas(sede, anterior, editado):
         despues = payload_nota(sede, fila)
         if antes == despues:
             continue
+
+        # La lista es cerrada para TODOS, incluido Toni. Las categorías
+        # históricas se conservan si no se modifican. El borrador vacío
+        # creado por Añadir Nota continúa funcionando como antes.
+        if antes["categoria"] != despues["categoria"]:
+            if categorias_validas is None:
+                try:
+                    filas_catalogo = cargar_tabla_completa_supabase("categorias_config")
+                    categorias_validas = {
+                        normalizar_categoria(fila_config.get("nombre"))
+                        for fila_config in filas_catalogo
+                        if fila_config.get("eliminada") is False
+                        and normalizar_categoria(fila_config.get("nombre"))
+                    }
+                except Exception:
+                    categorias_validas = set()  # Si falla la consulta, no autorizar el cambio.
+            if despues["categoria"] not in categorias_validas:
+                st.session_state[f"categoria_aviso_{sede}"] = (
+                    "Categoría no válida. Selecciona una categoría activa de la lista. "
+                    "Solo Toni puede añadir o modificar categorías desde la sección de gestión."
+                )
+                cantidad_cambios += 1  # recarga la fila original sin escribirla
+                continue
 
         if _eventos_credito(anteriores[identificador]) and (
             antes['cantidad'] != despues['cantidad'] or antes['precio_unitario'] != despues['precio_unitario']
@@ -2557,11 +2583,12 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         minWidth=90,
         flex=1.08,
     )
-    producto_libre_editor = JsCode(
+    producto_catalogo_editor = JsCode(
         """
-        class ProductoLibreEditor {
+        class ProductoCatalogoEditor {
             init(params) {
                 this.params = params;
+                this.original = params.value == null ? '' : String(params.value);
                 this.eGui = document.createElement('div');
                 this.eGui.style.background = '#ffffff';
                 this.eGui.style.border = '1px solid #8a9baa';
@@ -2570,49 +2597,46 @@ def editor_coloreado_aggrid(dataframe, sede, key):
                 this.eGui.style.boxShadow = '0 6px 18px rgba(0,0,0,0.18)';
                 this.eGui.style.minWidth = '310px';
 
-                this.input = document.createElement('input');
-                this.input.type = 'text';
-                this.input.value = params.value == null ? '' : String(params.value);
-                this.input.style.width = '100%';
-                this.input.style.boxSizing = 'border-box';
-                this.input.style.padding = '8px 10px';
-                this.input.style.border = '1px solid #aebdcc';
-                this.input.style.borderRadius = '5px';
-                this.input.style.fontSize = '14px';
-                this.input.style.color = '#17212b';
-                this.input.style.background = '#ffffff';
+                this.select = document.createElement('select');
+                this.select.style.width = '100%';
+                this.select.style.boxSizing = 'border-box';
+                this.select.style.padding = '8px 10px';
+                this.select.style.border = '1px solid #aebdcc';
+                this.select.style.borderRadius = '5px';
+                this.select.style.fontSize = '14px';
+                this.select.style.color = '#17212b';
+                this.select.style.background = '#ffffff';
+                this.select.setAttribute('aria-label', 'Selecciona una categoría activa');
 
-                const idLista = 'productos_' + Math.random().toString(36).slice(2);
-                this.input.setAttribute('list', idLista);
-                this.input.setAttribute(
-                    'placeholder',
-                    'Elige de la lista o escribe un producto nuevo'
-                );
-
-                this.lista = document.createElement('datalist');
-                this.lista.id = idLista;
-
-                const valores = Array.isArray(params.values) ? params.values : [];
-                valores.forEach((valor) => {
-                    // params.values contiene già soltanto categorie attive.
-                    // Nessuna categoria attiva viene nascosta con regole speciali.
+                this.validos = new Set((Array.isArray(params.values) ? params.values : [])
+                    .map(String).filter(v => v !== ''));
+                // El valor antiguo sigue visible, pero no se ofrece como
+                // categoría seleccionable si está eliminado o es histórico.
+                if (!this.validos.has(this.original)) {
+                    const actual = document.createElement('option');
+                    actual.value = this.original;
+                    actual.textContent = this.original || 'Selecciona una categoría';
+                    actual.disabled = true;
+                    actual.selected = true;
+                    this.select.appendChild(actual);
+                }
+                this.validos.forEach(valor => {
                     const opcion = document.createElement('option');
-                    opcion.value = String(valor);
-                    this.lista.appendChild(opcion);
+                    opcion.value = valor;
+                    opcion.textContent = valor;
+                    this.select.appendChild(opcion);
                 });
-
-                this.input.addEventListener('keydown', (evento) => {
-                    if (evento.key === 'Enter') {
-                        evento.preventDefault();
-                        params.stopEditing();
-                    } else if (evento.key === 'Escape') {
+                this.select.value = this.original;
+                this.select.addEventListener('change', () => {
+                    if (this.validos.has(this.select.value)) params.stopEditing();
+                });
+                this.select.addEventListener('keydown', evento => {
+                    if (evento.key === 'Escape') {
                         evento.preventDefault();
                         params.stopEditing(true);
                     }
                 });
-
-                this.eGui.appendChild(this.input);
-                this.eGui.appendChild(this.lista);
+                this.eGui.appendChild(this.select);
             }
 
             getGui() {
@@ -2620,14 +2644,12 @@ def editor_coloreado_aggrid(dataframe, sede, key):
             }
 
             afterGuiAttached() {
-                window.setTimeout(() => {
-                    this.input.focus();
-                    this.input.select();
-                }, 0);
+                this.select.focus();
             }
 
             getValue() {
-                return String(this.input.value || '').trim();
+                const valor = this.select.value;
+                return this.validos.has(valor) ? valor : this.original;
             }
 
             isPopup() {
@@ -2646,7 +2668,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         header_name="Producto",
         minWidth=125,
         flex=1.35,
-        cellEditor=producto_libre_editor,
+        cellEditor=producto_catalogo_editor,
         cellEditorPopup=True,
         cellEditorParams={
             "values": categorias_editor_notas(df_grid),
@@ -2654,7 +2676,7 @@ def editor_coloreado_aggrid(dataframe, sede, key):
         tooltipValueGetter=JsCode(
             """
             function(params) {
-                return 'Haz doble clic: elige de la lista o escribe un producto nuevo.';
+                return 'Haz doble clic: selecciona una categoría activa de la lista.';
             }
             """
         ),
@@ -4529,6 +4551,9 @@ with _nr_panel_context:
             df_actual = st.session_state.tablas[tid].copy()
 
             with col_izq:
+                aviso_categoria = st.session_state.pop(f"categoria_aviso_{tid}", None)
+                if aviso_categoria:
+                    st.warning(aviso_categoria)
                 aviso_pago = st.session_state.pop(f"pago_aviso_{tid}", None)
                 if aviso_pago:
                     (st.toast if aviso_pago[0] else st.error)(aviso_pago[1])
